@@ -1,0 +1,218 @@
+import { z } from "zod";
+import { SkillSchema, type Skill } from "@/lib/schemas";
+
+const rawSkills: Skill[] = [
+  // Programming Languages
+  {
+    id: "skill-cpp",
+    name: "C++",
+    category: "programming-languages",
+    coreFocus: true,
+    journeyDomain: "algorithms",
+    evidenceProjectIds: [],
+    evidenceCompetitionIds: [],
+  },
+  {
+    id: "skill-javascript",
+    name: "JavaScript",
+    category: "programming-languages",
+    coreFocus: true,
+    journeyDomain: "fullstack",
+    evidenceProjectIds: [],
+    evidenceCompetitionIds: [],
+  },
+  {
+    id: "skill-python",
+    name: "Python",
+    category: "programming-languages",
+    coreFocus: false,
+    journeyDomain: "algorithms",
+    evidenceProjectIds: [],
+    evidenceCompetitionIds: [],
+  },
+  {
+    id: "skill-c",
+    name: "C",
+    category: "programming-languages",
+    coreFocus: false,
+    journeyDomain: "systems",
+    evidenceProjectIds: [],
+    evidenceCompetitionIds: [],
+  },
+
+  // Core Computer Science
+  {
+    id: "skill-dsa",
+    name: "Data Structures and Algorithms",
+    category: "core-cs",
+    coreFocus: true,
+    journeyDomain: "algorithms",
+    evidenceProjectIds: [],
+    evidenceCompetitionIds: [],
+  },
+  {
+    id: "skill-oop",
+    name: "Object-Oriented Programming",
+    category: "core-cs",
+    coreFocus: false,
+    journeyDomain: "systems",
+    evidenceProjectIds: [],
+    evidenceCompetitionIds: [],
+  },
+  {
+    id: "skill-dbms",
+    name: "Database Management Systems",
+    category: "core-cs",
+    coreFocus: false,
+    journeyDomain: "systems",
+    evidenceProjectIds: [],
+    evidenceCompetitionIds: [],
+  },
+
+  // Frontend
+  {
+    id: "skill-react",
+    name: "React.js",
+    category: "frontend",
+    coreFocus: true,
+    journeyDomain: "frontend",
+    evidenceProjectIds: ["proj-sih-team-catalyst"],
+    evidenceCompetitionIds: ["comp-smart-india-hackathon"],
+  },
+  {
+    id: "skill-html5",
+    name: "HTML5",
+    category: "frontend",
+    coreFocus: false,
+    journeyDomain: "frontend",
+    evidenceProjectIds: [],
+    evidenceCompetitionIds: [],
+  },
+  {
+    id: "skill-css3",
+    name: "CSS3",
+    category: "frontend",
+    coreFocus: false,
+    journeyDomain: "frontend",
+    evidenceProjectIds: [],
+    evidenceCompetitionIds: [],
+  },
+  {
+    id: "skill-tailwind-css",
+    name: "Tailwind CSS",
+    category: "frontend",
+    coreFocus: false,
+    journeyDomain: "frontend",
+    evidenceProjectIds: [],
+    evidenceCompetitionIds: [],
+  },
+
+  // Backend
+  {
+    id: "skill-nodejs",
+    name: "Node.js",
+    category: "backend",
+    coreFocus: true,
+    journeyDomain: "systems",
+    evidenceProjectIds: ["proj-sih-team-catalyst"],
+    evidenceCompetitionIds: ["comp-smart-india-hackathon"],
+  },
+  {
+    id: "skill-expressjs",
+    name: "Express.js",
+    category: "backend",
+    coreFocus: true,
+    journeyDomain: "systems",
+    evidenceProjectIds: ["proj-sih-team-catalyst"],
+    evidenceCompetitionIds: ["comp-smart-india-hackathon"],
+  },
+  {
+    id: "skill-rest-apis",
+    name: "REST APIs",
+    category: "backend",
+    coreFocus: false,
+    journeyDomain: "systems",
+    evidenceProjectIds: ["proj-sih-team-catalyst"],
+    evidenceCompetitionIds: ["comp-smart-india-hackathon"],
+  },
+  {
+    id: "skill-jwt",
+    name: "JWT Authentication",
+    category: "backend",
+    coreFocus: false,
+    journeyDomain: "systems",
+    evidenceProjectIds: ["proj-sih-team-catalyst"],
+    evidenceCompetitionIds: ["comp-smart-india-hackathon"],
+  },
+
+  // Database
+  {
+    id: "skill-mongodb",
+    name: "MongoDB",
+    category: "database",
+    coreFocus: true,
+    journeyDomain: "systems",
+    evidenceProjectIds: ["proj-sih-team-catalyst"],
+    evidenceCompetitionIds: ["comp-smart-india-hackathon"],
+  },
+
+  // Development Tools
+  {
+    id: "skill-git",
+    name: "Git",
+    category: "development-tools",
+    coreFocus: false,
+    journeyDomain: "fullstack",
+    evidenceProjectIds: [],
+    evidenceCompetitionIds: [],
+  },
+  {
+    id: "skill-github",
+    name: "GitHub",
+    category: "development-tools",
+    coreFocus: false,
+    journeyDomain: "fullstack",
+    evidenceProjectIds: [],
+    evidenceCompetitionIds: [],
+  },
+  {
+    id: "skill-postman",
+    name: "Postman",
+    category: "development-tools",
+    coreFocus: false,
+    journeyDomain: "systems",
+    evidenceProjectIds: [],
+    evidenceCompetitionIds: [],
+  },
+  {
+    id: "skill-vscode",
+    name: "VS Code",
+    category: "development-tools",
+    coreFocus: false,
+    journeyDomain: "fullstack",
+    evidenceProjectIds: [],
+    evidenceCompetitionIds: [],
+  },
+
+  // Deployment
+  {
+    id: "skill-render",
+    name: "Render",
+    category: "deployment",
+    coreFocus: false,
+    journeyDomain: "systems",
+    evidenceProjectIds: [],
+    evidenceCompetitionIds: [],
+  },
+  {
+    id: "skill-vercel",
+    name: "Vercel",
+    category: "deployment",
+    coreFocus: false,
+    journeyDomain: "fullstack",
+    evidenceProjectIds: [],
+    evidenceCompetitionIds: [],
+  },
+];
+
+export const SKILLS: Skill[] = z.array(SkillSchema).parse(rawSkills);

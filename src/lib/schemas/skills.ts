@@ -1,12 +1,13 @@
 import { z } from "zod";
 
 export const SkillCategorySchema = z.enum([
-  "languages",
-  "frontend-3d",
-  "backend-systems",
-  "databases-infra",
-  "algorithms-cs",
-  "tooling-testing",
+  "programming-languages",
+  "core-cs",
+  "frontend",
+  "backend",
+  "database",
+  "development-tools",
+  "deployment",
 ]);
 
 export const JourneyDomainSchema = z.enum([
@@ -23,6 +24,8 @@ export const SkillSchema = z.object({
   coreFocus: z.boolean().default(false),
   summary: z.string().max(180).optional(),
   journeyDomain: JourneyDomainSchema,
+  evidenceProjectIds: z.array(z.string()).default([]),
+  evidenceCompetitionIds: z.array(z.string()).default([]),
 });
 
 export type SkillCategory = z.infer<typeof SkillCategorySchema>;

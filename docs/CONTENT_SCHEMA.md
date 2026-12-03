@@ -2,7 +2,16 @@
 
 **Purpose:** Define a strictly typed, Zod-validated content schema so the portfolio owner can add, edit, or reorder projects, competitions, skills, experience, achievements, certifications, and Journey Map connections purely through structured data files without modifying UI components.
 
-**Integrity Rule:** This document contains **schema contracts, verified profile endpoints, and publication-gating rules**. Zero invented personal details, sample stats, fake achievements, or unverified project links are permitted. Any prior brief artifacts not yet present in this local workspace (such as *SIH Team Catalyst* links/copy, education, skills, competition records, and historical statistics) must be supplied into `src/content/` during Milestone 2 intake without fabrication.
+**Integrity Rule:** This document defines **schema contracts, verified profile endpoints, 6-tier data provenance, and publication-gating rules**. Zero invented personal details, sample stats, fake awards, or unverified project links are permitted. Any unsupplied optional case-study fields remain explicitly empty/pending until supplied by the owner.
+
+### Data Provenance Tiers
+Every record carries explicit provenance distinguishing:
+1. `owner-supplied`: Supplied directly by the owner (`src/content/*`).
+2. `resume-supported`: Backed by `public/files/aryan-sogani-resume.pdf` (MUST NOT be misrepresented as independently publicly verified).
+3. `verified-public-link`: Backed by verified external URLs (profiles, repositories, event pages, demo videos).
+4. `historical-snapshot`: Static snapshot records explicitly stamped (e.g., `2026-11-30`, `isLiveData: false`).
+5. `pending-verification`: Claims or submissions awaiting confirmation (e.g., *UnsaidTalks*).
+6. `draft`: Unverified/incomplete entries held out of public listings (e.g., *The Unwritten Atlas: The Cursed Sea*, *haX baby*, *CodeQuezt*).
 
 ---
 
@@ -12,9 +21,9 @@
 2. **Publication Gating (`verified` vs. `pending` / `draft`):**
    - Public routes (`/` showcase, `/projects`, `/projects/[slug]`, `/journey`, `/resume`, `sitemap.xml`) read strictly through `getPublicProjects()`, `getPublicCompetitions()`, and `buildPublicJourneyGraph()` which filter to `publicationStatus === "verified"`.
    - **Initial Project Baseline:**
-     - **SIH Team Catalyst:** Designated `verified` project record slot (pending re-attachment of the owner's supplied project writeup and links from their prior brief).
+     - **SIH Team Catalyst (`Societal Innovation Collaboration Portal`):** Designated `publicationStatus: "verified"`, `ownership: "team"`, with documented personal contributions, live demo, team repo, and Smart India Hackathon Internal Round Shortlisted relationship.
      - **The Unwritten Atlas: The Cursed Sea:** Designated `publicationStatus: "draft"` until its repository URL and live demo URL are verified; excluded from public production routes until promoted.
-   - **Unverified Hackathons & Event Identities:** Any unverified hackathon submission or event identity MUST remain in `publicationStatus: "pending"` or `"draft"` (optionally with redacted event identity) and MUST NOT surface publicly.
+   - **Unverified Hackathons & Competitions:** Unconfirmed event identities (*haX baby*, *CodeQuezt* categorized as `coding-competition`) remain `"draft"`, and unconfirmed submission status (*UnsaidTalks*) remains `"pending"`. Neither surfaces in public listings or as completed achievements.
 3. **Build-Time Referential Integrity:** A validation helper (`validatePortfolioContent()`) runs during `next build` and tests to guarantee:
    - Every `skillId` referenced by a project, competition, or experience entry exists in `skills.ts`.
    - Every `projectId` referenced by a competition exists in `projects.ts` (and public verified competitions may only link to `verified` projects).
@@ -52,28 +61,26 @@ export const SocialLinkSchema = z.object({
 export const ProfileSchema = z.object({
   fullName: z.string().min(2),
   headline: z.string().min(10).max(120),
-  editorialThesis: z.string().min(20).max(320),
+  editorialThesis: z.string().min(20).max(320).optional(),
   aboutParagraphs: z.array(z.string().min(20)).min(1),
   location: z.string().min(2),
+  institutionSummary: z.string().min(2).optional(),
   availabilityStatus: z.object({
-    label: z.string().min(2),         // e.g., configured role availability string
+    label: z.string().min(2),
     acceptingOpportunities: z.boolean(),
-    updatedAt: z.string().date(),
-  }),
-  contactEmail: z.string().email(),
+    updatedAt: z.iso.date(),
+  }).optional(),
+  contactEmail: z.email(),
   resume: z.object({
     pdfPublicPath: z.string().startsWith("/"),
     fileName: z.string().endsWith(".pdf"),
-    lastUpdated: z.string().date(),
+    downloadLabel: z.string().min(2).default("Download Résumé"),
+    lastUpdated: z.iso.date().optional(),
     sha256Checksum: z.string().optional(),
   }),
-  platformHandles: z.object({
-    github: z.literal("aryan311007w-ux").or(z.string().min(1)),
-    leetcode: z.literal("whitegalaxy4746").or(z.string().min(1)),
-    codeforces: z.literal("aryan311007w").or(z.string().min(1)),
-    geeksforgeeks: z.literal("aryan31d2xk").or(z.string().min(1)),
-  }),
+  platformHandles: PlatformHandlesSchema,
   socials: z.array(SocialLinkSchema).min(1),
+  provenance: RecordProvenanceSchema.optional(),
 });
 ```
 
@@ -92,18 +99,25 @@ export const ProfileSchema = z.object({
 ### 2.2 Education (`src/content/education.ts`)
 
 ```ts
+export const YearOrYearMonthSchema = z.union([
+  z.string().regex(/^\d{4}-\d{2}$/),
+  z.string().regex(/^\d{4}$/),
+]);
+
 export const EducationEntrySchema = z.object({
   id: z.string().regex(/^edu-[a-z0-9-]+$/),
   institution: z.string().min(2),
+  shortName: z.string().min(2).optional(),
   location: z.string().min(2),
   degree: z.string().min(2),
   fieldOfStudy: z.string().min(2),
-  startDate: z.string().regex(/^\d{4}-\d{2}$/),
-  endDate: z.union([z.string().regex(/^\d{4}-\d{2}$/), z.literal("Present")]),
-  gpa: z.string().optional(),             // Only displayed if verified & provided
+  startDate: YearOrYearMonthSchema,
+  endDate: z.union([YearOrYearMonthSchema, z.literal("Present")]),
+  gpa: z.string().optional(),             // e.g., "8.45/10"
   honors: z.array(z.string()).default([]),
   relevantCoursework: z.array(z.string()).default([]),
   linkedSkillIds: z.array(z.string()).default([]),
+  provenance: RecordProvenanceSchema.optional(),
 });
 ```
 
@@ -113,12 +127,13 @@ export const EducationEntrySchema = z.object({
 
 ```ts
 export const SkillCategorySchema = z.enum([
-  "languages",
-  "frontend-3d",
-  "backend-systems",
-  "databases-infra",
-  "algorithms-cs",
-  "tooling-testing",
+  "programming-languages",
+  "core-cs",
+  "frontend",
+  "backend",
+  "database",
+  "development-tools",
+  "deployment",
 ]);
 
 export const SkillSchema = z.object({
@@ -128,6 +143,8 @@ export const SkillSchema = z.object({
   coreFocus: z.boolean().default(false),
   summary: z.string().max(180).optional(),
   journeyDomain: z.enum(["systems", "frontend", "algorithms", "fullstack"]),
+  evidenceProjectIds: z.array(z.string()).default([]),
+  evidenceCompetitionIds: z.array(z.string()).default([]),
 });
 ```
 *Note: Evidence counts (`usedInProjects`, `usedInCompetitions`, `usedInExperience`) are computed dynamically at build/render time from foreign-key references—zero manual duplication.*
@@ -144,58 +161,67 @@ export const ProjectMetricSchema = z.object({
 });
 
 export const CaseStudySectionSchema = z.object({
-  problemStatement: z.string().min(30),
-  constraints: z.array(z.string().min(5)).min(1),
-  architectureOverview: z.string().min(40),
+  problemStatement: z.string().min(10).optional(),
+  solution: z.string().min(10).optional(),
+  constraints: z.array(z.string().min(5)).default([]),
+  architectureOverview: z.string().min(20).optional(),
   keyDecisionsAndTradeoffs: z.array(
     z.object({
       decision: z.string().min(5),
       rationale: z.string().min(15),
       alternativeRejected: z.string().optional(),
     })
-  ).min(1),
-  outcomesAndLearnings: z.array(z.string().min(10)).min(1),
+  ).default([]),
+  outcomesAndLearnings: z.array(z.string().min(10)).default([]),
   architectureDiagramPath: z.string().optional(),
+  pendingFields: z.array(z.string()).default([]),
 });
 
 export const ProjectSchema = z.object({
   id: z.string().regex(/^proj-[a-z0-9-]+$/),
   slug: z.string().regex(/^[a-z0-9-]+$/),
   title: z.string().min(2),
+  teamProjectName: z.string().min(2).optional(),
   publicationStatus: z.enum(["verified", "draft"]),
-  tagline: z.string().min(10).max(160),
+  ownership: z.enum(["team", "individual", "unspecified"]),
+  tagline: z.string().min(10).max(200),
   category: z.enum(["systems", "full-stack", "frontend-3d", "developer-tools", "ai-ml", "research"]),
   featured: z.boolean().default(false),
   displayOrder: z.number().int().nonnegative(),
   timeframe: z.object({
-    start: z.string().regex(/^\d{4}-\d{2}$/),
-    end: z.union([z.string().regex(/^\d{4}-\d{2}$/), z.literal("Ongoing")]),
-  }),
+    start: YearOrYearMonthSchema,
+    end: z.union([YearOrYearMonthSchema, z.literal("Ongoing")]),
+  }).optional(),
   role: z.string().min(2),
+  myContributions: z.array(z.string().min(3)).default([]),
+  knownImplementationWork: z.array(z.string().min(3)).default([]),
   status: z.enum(["production", "active", "archived", "research", "in-progress"]),
   links: z.object({
-    repositoryUrl: z.string().url().optional(),
-    liveDemoUrl: z.string().url().optional(),
-    writeupUrl: z.string().url().optional(),
+    repositoryUrl: z.url().optional(),
+    liveDemoUrl: z.url().optional(),
+    writeupUrl: z.url().optional(),
   }),
-  skillIds: z.array(z.string()).min(1),
-  competitionId: z.string().optional(), // Set if project originated at a hackathon/competition
+  skillIds: z.array(z.string()).default([]),
+  techStackLabels: z.array(z.string()).default([]),
+  competitionId: z.string().optional(),
+  relatedAchievementLabel: z.string().optional(),
   verifiedMetrics: z.array(ProjectMetricSchema).default([]),
   caseStudy: CaseStudySectionSchema.optional(),
+  provenance: RecordProvenanceSchema,
 }).superRefine((project, ctx) => {
   if (project.publicationStatus === "verified") {
     if (!project.links.repositoryUrl && !project.links.liveDemoUrl) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["links"],
         message: "Verified projects must include at least one verified repository or live demo URL.",
       });
     }
-    if (!project.caseStudy) {
+    if (project.ownership === "team" && project.myContributions.length === 0) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["caseStudy"],
-        message: "Verified projects must include complete caseStudy documentation.",
+        code: "custom",
+        path: ["myContributions"],
+        message: "Team projects must explicitly list documented individual contributions.",
       });
     }
   }
@@ -203,10 +229,10 @@ export const ProjectSchema = z.object({
 ```
 
 ### Initial Project Governance Registry
-| Project Title | Target `publicationStatus` | Current Rule |
-| :--- | :--- | :--- |
-| **SIH Team Catalyst** | `verified` | Verified project slot; populate directly from the owner's supplied brief copy and verified links during Milestone 2. |
-| **The Unwritten Atlas: The Cursed Sea** | `draft` | Remains `draft` and excluded from public UI routes (`getPublicProjects()`) until both repository and live demo URLs are verified. |
+| Project Title | Ownership | Target `publicationStatus` | Current Rule |
+| :--- | :--- | :--- | :--- |
+| **Societal Innovation Collaboration Portal (`SIH Team Catalyst`)** | `team` | `verified` | Verified initial team project record with documented personal contributions, live demo, team repo, and Smart India Hackathon relationship. |
+| **The Unwritten Atlas: The Cursed Sea** | `individual` | `draft` | Remains `draft` and excluded from public UI routes (`getPublicProjects()`) until both repository and live demo URLs are verified. |
 
 ---
 
@@ -217,34 +243,47 @@ export const CompetitionSchema = z.object({
   id: z.string().regex(/^comp-[a-z0-9-]+$/),
   publicationStatus: z.enum(["verified", "pending", "draft"]),
   eventIdentityVisibility: z.enum(["public", "redacted"]).default("public"),
-  eventName: z.string().min(2).optional(),   // May be omitted/redacted while pending/draft
+  eventName: z.string().min(2).optional(),
+  shortAlias: z.string().min(2).optional(),
   organizer: z.string().min(2).optional(),
-  type: z.enum(["hackathon", "algorithmic-contest", "open-source-program", "design-build"]),
-  date: z.string().regex(/^\d{4}-\d{2}$/),
+  type: z.enum(["hackathon", "coding-competition", "algorithmic-contest", "open-source-program", "design-build"]),
+  categoryLabel: z.string().min(2),
+  date: z.union([YearOrYearMonthSchema, z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]).optional(),
+  participationStatus: z.enum(["finalist", "shortlisted", "participant", "pending-confirmation"]),
   resultOrPlacement: z.string().min(2).optional(),
   teamSize: z.number().int().min(1).optional(),
   role: z.string().min(2),
-  summary: z.string().min(15).max(300),
+  summary: z.string().min(10).max(360),
+  eventUrl: z.url().optional(),
+  demoUrl: z.url().optional(),
+  certificateOrProofUrl: z.url().optional(),
   verification: z.object({
-    status: z.enum(["verified-link", "official-certificate", "platform-standing"]),
-    proofUrl: z.string().url(),
+    status: z.enum(["verified-link", "official-certificate", "platform-standing", "resume-supported", "owner-supplied"]),
+    proofUrl: z.url().optional(),
     proofLabel: z.string().min(3),
   }).optional(),
   linkedProjectId: z.string().optional(),
+  associatedProjectMeta: z.object({
+    id: z.string().regex(/^proj-[a-z0-9-]+$/),
+    title: z.string().min(2),
+    summary: z.string().min(5),
+    demoUrl: z.url().optional(),
+  }).optional(),
   skillIds: z.array(z.string()).default([]),
+  provenance: RecordProvenanceSchema,
 }).superRefine((entry, ctx) => {
   if (entry.publicationStatus === "verified") {
-    if (!entry.eventName || !entry.organizer || !entry.resultOrPlacement || entry.eventIdentityVisibility !== "public") {
+    if (!entry.eventName || entry.eventIdentityVisibility !== "public") {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Verified competition records require public eventName, organizer, and resultOrPlacement.",
+        code: "custom",
+        message: "Verified competition records require public eventName.",
       });
     }
-    if (!entry.verification) {
+    if (!entry.eventUrl && !entry.demoUrl && !entry.certificateOrProofUrl && !entry.verification && !entry.linkedProjectId) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["verification"],
-        message: "Verified competition records require an official proofUrl and proofLabel.",
+        code: "custom",
+        path: ["provenance"],
+        message: "Verified competition records require provenance backing (URL, certificate, résumé source, or linked verified project).",
       });
     }
   }
@@ -310,6 +349,8 @@ export const JourneyNodeTypeSchema = z.enum([
 ]);
 
 export const JourneyEdgeRelationSchema = z.enum([
+  "USES",
+  "ASSOCIATED_WITH",
   "APPLIED_IN",       // skill -> project | competition | experience
   "BUILT_AT",         // competition -> project
   "VALIDATED_BY",     // skill -> competition | certification
@@ -353,13 +394,24 @@ export const GfgManualRecordSchema = z.object({
   verificationMethod: z.literal("owner-verified-profile-snapshot"),
 });
 
+export const HistoricalMetricValueSchema = z.object({
+  label: z.string().min(2),
+  displayValue: z.string().min(1),       // e.g., "168+", "1277", "100+", "103+"
+  numericValue: z.number().nonnegative(),
+  qualifier: z.enum(["exact", "at-least"]),
+});
+
 export const HistoricalPlatformBaselineSchema = z.object({
   provider: z.enum(["github", "leetcode", "codeforces", "geeksforgeeks"]),
   handle: z.string().min(1),
-  profileUrl: z.string().url(),
-  capturedAt: z.string().datetime(),     // Timestamp of owner's historical brief record
-  sourceNote: z.string().min(5),         // e.g., "Preserved historical baseline from owner brief"
-  metrics: z.record(z.string(), z.union([z.string(), z.number(), z.null()])),
+  profileUrl: z.url(),
+  snapshotDate: z.iso.date(),            // Explicit date e.g., "2026-11-30"
+  capturedAt: z.iso.datetime(),
+  isLiveData: z.literal(false),
+  label: z.string().min(5),              // e.g., "Historical Snapshot (Not Live Data)"
+  sourceType: z.literal("historical-snapshot"),
+  sourceNote: z.string().min(5),
+  metrics: z.array(HistoricalMetricValueSchema).min(1),
 });
 ```
 *Strict rule:* Nullable fields allow omitting any metric the owner chooses not to publish or cannot verify—never coerced to arbitrary placeholder integers. Historical statistics supplied in the owner's content brief are stored in validated snapshot/baseline files and preserved cleanly when live API retrieval is unavailable.

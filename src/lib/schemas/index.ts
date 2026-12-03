@@ -36,4 +36,5 @@ export * from "./journey";
 export * from "./manual";
 export * from "./profile";
 export * from "./projects";
+export * from "./provenance";
 export * from "./skills";

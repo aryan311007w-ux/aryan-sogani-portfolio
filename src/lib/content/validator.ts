@@ -1,4 +1,8 @@
 import {
+  buildPublicJourneyGraph,
+  JourneyGraphValidationError,
+} from "@/lib/journey/buildGraph";
+import {
   PortfolioDatasetSchema,
   type PortfolioDataset,
 } from "@/lib/schemas";
@@ -17,6 +21,8 @@ export interface ContentValidationResult {
     verifiedCompetitions: number;
     pendingOrDraftCompetitions: number;
     skills: number;
+    historicalBaselines: number;
+    journeyNodes: number;
     journeyEdges: number;
   };
 }
@@ -43,6 +49,8 @@ export function validatePortfolioDataset(
         verifiedCompetitions: 0,
         pendingOrDraftCompetitions: 0,
         skills: 0,
+        historicalBaselines: 0,
+        journeyNodes: 0,
         journeyEdges: 0,
       },
     };
@@ -53,18 +61,46 @@ export function validatePortfolioDataset(
   const projectById = new Map(dataset.projects.map((p) => [p.id, p]));
   const competitionById = new Map(dataset.competitions.map((c) => [c.id, c]));
 
-  const allNodeIds = new Set<string>([
-    ...dataset.skills.map((s) => s.id),
-    ...dataset.projects.map((p) => p.id),
-    ...dataset.competitions.map((c) => c.id),
-    ...dataset.experience.map((e) => e.id),
-    ...dataset.education.map((e) => e.id),
-    ...dataset.achievements.map((a) => a.id),
-    ...dataset.certifications.map((c) => c.id),
-  ]);
+  // Enforce unique IDs and slugs.
+  const seenSkillIds = new Set<string>();
+  for (const skill of dataset.skills) {
+    if (seenSkillIds.has(skill.id)) {
+      issues.push({
+        path: `skills.${skill.id}`,
+        message: `Duplicate skill id "${skill.id}".`,
+      });
+    }
+    seenSkillIds.add(skill.id);
 
+    for (const projId of skill.evidenceProjectIds) {
+      if (!projectById.has(projId)) {
+        issues.push({
+          path: `skills.${skill.id}.evidenceProjectIds`,
+          message: `Unknown evidenceProjectId "${projId}".`,
+        });
+      }
+    }
+    for (const compId of skill.evidenceCompetitionIds) {
+      if (!competitionById.has(compId)) {
+        issues.push({
+          path: `skills.${skill.id}.evidenceCompetitionIds`,
+          message: `Unknown evidenceCompetitionId "${compId}".`,
+        });
+      }
+    }
+  }
+
+  const seenProjectIds = new Set<string>();
   const seenProjectSlugs = new Set<string>();
   for (const project of dataset.projects) {
+    if (seenProjectIds.has(project.id)) {
+      issues.push({
+        path: `projects.${project.id}`,
+        message: `Duplicate project id "${project.id}".`,
+      });
+    }
+    seenProjectIds.add(project.id);
+
     if (seenProjectSlugs.has(project.slug)) {
       issues.push({
         path: `projects.${project.id}.slug`,
@@ -90,7 +126,16 @@ export function validatePortfolioDataset(
     }
   }
 
+  const seenCompetitionIds = new Set<string>();
   for (const comp of dataset.competitions) {
+    if (seenCompetitionIds.has(comp.id)) {
+      issues.push({
+        path: `competitions.${comp.id}`,
+        message: `Duplicate competition id "${comp.id}".`,
+      });
+    }
+    seenCompetitionIds.add(comp.id);
+
     for (const skillId of comp.skillIds) {
       if (!skillIds.has(skillId)) {
         issues.push({
@@ -163,18 +208,23 @@ export function validatePortfolioDataset(
     }
   }
 
-  for (const edge of dataset.journeyEdges) {
-    if (!allNodeIds.has(edge.sourceId)) {
-      issues.push({
-        path: `journeyEdges.${edge.id}.sourceId`,
-        message: `Dangling edge sourceId "${edge.sourceId}".`,
-      });
-    }
-    if (!allNodeIds.has(edge.targetId)) {
-      issues.push({
-        path: `journeyEdges.${edge.id}.targetId`,
-        message: `Dangling edge targetId "${edge.targetId}".`,
-      });
+  // Verify Journey Graph determinism, unique IDs, and dangling edge safety.
+  let journeyNodes = 0;
+  let journeyEdges = 0;
+  try {
+    const graph = buildPublicJourneyGraph(dataset);
+    journeyNodes = graph.summary.totalNodes;
+    journeyEdges = graph.summary.totalEdges;
+  } catch (error) {
+    if (error instanceof JourneyGraphValidationError) {
+      for (const msg of error.issues) {
+        issues.push({
+          path: "journeyGraph",
+          message: msg,
+        });
+      }
+    } else {
+      throw error;
     }
   }
 
@@ -195,7 +245,9 @@ export function validatePortfolioDataset(
       pendingOrDraftCompetitions:
         dataset.competitions.length - verifiedCompetitions,
       skills: dataset.skills.length,
-      journeyEdges: dataset.journeyEdges.length,
+      historicalBaselines: dataset.historicalBaselines.length,
+      journeyNodes,
+      journeyEdges,
     },
   };
 }

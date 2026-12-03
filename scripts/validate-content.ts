@@ -1,32 +1,37 @@
-import { VERIFIED_PROFILES } from "@/content/verified-profiles";
-import {
-  PortfolioDatasetSchema,
-  VerifiedProfilesRegistrySchema,
-} from "@/lib/schemas";
+import { PORTFOLIO_DATASET } from "@/content/portfolio";
+import { validateResumePdfAsset } from "@/lib/content/resume";
+import { validatePortfolioDataset } from "@/lib/content/validator";
 
 function main(): void {
-  const registryCheck = VerifiedProfilesRegistrySchema.safeParse(VERIFIED_PROFILES);
+  const datasetResult = validatePortfolioDataset(PORTFOLIO_DATASET);
 
-  if (!registryCheck.success) {
-    console.error("Verified profile registry validation failed:");
-    for (const issue of registryCheck.error.issues) {
-      console.error(` - ${issue.path.join(".")}: ${issue.message}`);
+  if (!datasetResult.valid) {
+    console.error("[validate:content] Portfolio dataset validation failed:");
+    for (const issue of datasetResult.issues) {
+      console.error(` - ${issue.path}: ${issue.message}`);
     }
     process.exit(1);
   }
 
-  // Verify root dataset schema compiles and exposes expected top-level fields.
-  const shapeKeys = Object.keys(PortfolioDatasetSchema.shape);
-  if (shapeKeys.length < 10) {
-    console.error("PortfolioDatasetSchema is incomplete.");
+  const resumeCheck = validateResumePdfAsset(
+    PORTFOLIO_DATASET.profile.resume.pdfPublicPath
+  );
+
+  if (!resumeCheck.valid) {
+    console.error(
+      `[validate:content] Résumé asset validation failed: ${resumeCheck.error}`
+    );
     process.exit(1);
   }
 
   console.log(
-    `[validate:content] Verified profile registry OK (${registryCheck.data.links.length} external links).`
+    `[validate:content] Dataset valid: ${datasetResult.summary.verifiedProjects} verified project(s), ${datasetResult.summary.draftProjects} draft project(s), ${datasetResult.summary.verifiedCompetitions} verified competition(s), ${datasetResult.summary.pendingOrDraftCompetitions} pending/draft competition(s).`
   );
   console.log(
-    `[validate:content] Schema modules compiled (${shapeKeys.length} domain collections ready for Milestone 2 content intake).`
+    `[validate:content] Skills: ${datasetResult.summary.skills} | Historical snapshots: ${datasetResult.summary.historicalBaselines} | Public Journey Graph: ${datasetResult.summary.journeyNodes} nodes, ${datasetResult.summary.journeyEdges} edges.`
+  );
+  console.log(
+    `[validate:content] Résumé PDF verified: ${resumeCheck.publicUrl} (${resumeCheck.sizeBytes} bytes).`
   );
 }
 

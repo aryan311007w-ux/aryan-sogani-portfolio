@@ -1,16 +1,23 @@
 # Product Requirements Document (PRD): Developer HQ
 
-**Document Status:** Discovery & Architecture Specification (Pre-Implementation — Revision 2)  
-**Target Workspace:** `c:\developer-portfolio`  
-**Owner Profile Baseline (Verified URLs Supplied):**
+**Document Status:** Milestone 2 Active Specification (Schema & Content Populated)
+
+**Target Workspace:** `c:\developer-portfolio`
+
+**Owner Profile Baseline (Supplied & Verified):**
+- **Full Name:** Aryan Sogani (`Full-Stack Developer & Competitive Programmer`)
+- **Education:** Indian Institute of Information Technology, Pune (IIIT Pune) — B.Tech Electronics & Communication Engineering (2025–2029, CGPA 8.45/10)
+- **Email:** `aryaniiitpune@gmail.com`
+- **Résumé PDF:** `/files/aryan-sogani-resume.pdf` (`public/files/aryan-sogani-resume.pdf`)
 - **GitHub:** `https://github.com/aryan311007w-ux` (`aryan311007w-ux`)
 - **LinkedIn:** `https://www.linkedin.com/in/aryan-jain-361a5b380/` (`aryan-jain-361a5b380`)
 - **LeetCode:** `https://leetcode.com/u/whitegalaxy4746/` (`whitegalaxy4746`)
 - **Codeforces:** `https://codeforces.com/profile/aryan311007w` (`aryan311007w`)
 - **GeeksforGeeks:** `https://www.geeksforgeeks.org/profile/aryan31d2xk` (`aryan31d2xk`)
 
-**Environment Baseline (Inspected 2026-12-03):** Empty workspace directory (`git` uninitialized), Windows 11 (`NT 10.0.26200.0`), Node.js `v24.19.0`, npm `11.17.0`, Git `2.55.0`.  
-**Constraint Notice:** This PRD defines product scope, verified external profile endpoints, and structural rules without inventing personal biographical details, project links, statistical counts, or competition results. Where the owner referenced an earlier external content brief (education, skills, competition records, historical statistics, and *SIH Team Catalyst* verified links), those exact records must be re-supplied into this workspace prior to Milestone 2 population.
+**Environment Baseline:** Windows 11 (`NT 10.0.26200.0`), Node.js `v24.19.0`, npm `11.17.0`, Git `2.55.0`.
+
+**Constraint Notice:** All portfolio records strictly distinguish user-supplied/résumé-supported information from independently verified public links, historical snapshots (`2026-11-30`), pending claims, and drafts. Zero unverified claims, awards, or personal details may be invented.
 
 ---
 
@@ -54,7 +61,7 @@
 | **FR-08** | **Hackathons & Competitions** | Chronological ledger of verified hackathons and algorithmic contests displaying verified placement/award, team role, problem built, and external proof links. Unverified hackathon submissions and event identities MUST remain in `pending`/`draft` status and stay excluded from public UI routes. | P0 |
 | **FR-09** | **Skills & Technologies** | Structured capability matrix grouped by architectural layer (Languages, Frontend/3D, Backend/Data, Infra/Tooling) cross-linked to projects and the Journey Map. | P0 |
 | **FR-10** | **Experience, Achievements & Certifications** | Timeline of internships/roles, notable engineering honors, and verifiable certifications with issuer, credential ID/URL, and issue date. | P0 |
-| **FR-11** | **Résumé Download** | Dedicated one-click PDF résumé download (`/resume.pdf` or versioned asset) plus optional structured `/resume` print-friendly preview route. | P0 |
+| **FR-11** | **Résumé Download** | Dedicated one-click PDF résumé download (`/files/aryan-sogani-resume.pdf`) plus optional structured `/resume` print-friendly preview route using the untouched static asset. | P0 |
 | **FR-12** | **Contact & Social Links** | Direct mailto/copy-email interaction, GitHub, LinkedIn, Codeforces, LeetCode, X/portfolio links, plus optional lightweight validated contact form (or zero-backend resilient mail flow). | P0 |
 | **FR-13** | **Interactive Engineering Journey Map** | Signature interactive graph connecting skills ↔ projects ↔ competitions ↔ achievements/experience with filtering, node inspection, and keyboard-accessible list fallback. | P0 |
 | **FR-14** | **Responsive, Accessible, High-Performance Delivery** | Mobile-first responsive grid, WCAG 2.2 AA compliance, `prefers-reduced-motion` support, SEO metadata/OG tags/JSON-LD, and strict performance budgets. | P0 |
@@ -103,7 +110,8 @@
 | **Framework** | Next.js (App Router, latest stable 16.x / React 19) | Server Components for zero-secret API orchestration, built-in Data Cache / ISR (`use cache` / `revalidate`), static case study generation, SEO Metadata API. |
 | **Language** | TypeScript (strict mode) | End-to-end type safety across content schemas, normalized provider DTOs, and UI props. |
 | **Styling** | Tailwind CSS v4 (CSS-first `@theme`) | Zero-runtime utility styling paired with semantic CSS custom properties for typography, spacing rhythm, and editorial grid tokens. |
-| **3D Graphics** | Three.js + React Three Fiber v9 (`@react-three/fiber`, `@react-three/drei`) | React 19 compatible declarative 3D scene isolated inside a lazy-loaded client boundary. |
+| **3D Graphics (Milestone 5)** | Three.js + React Three Fiber v9 (`@react-three/fiber`, `@react-three/drei`) | Deferred until Milestone 5 implementation; `react@~19.3.1` (`<19.4`) pinned from M1 for R3F v9 compatibility. |
+| **Testing** | Node.js `node:test` + `node:assert/strict` + `tsx --test` + Testing Library + `jsdom` + Playwright | Zero Vite/Vitest duplication; native Node test runner handles schema/unit/component checks, Playwright handles E2E in M3/M5. |
 | **Motion** | Motion for React (`motion/react`) | Declarative micro-transitions, layout animations, and native `MotionConfig reducedMotion="user"`. |
 | **GSAP Policy** | Deferred / Optional | Excluded from initial install; permitted only if a specific pinned/scrubbed timeline cannot be cleanly expressed with Motion or CSS. |
 | **Validation** | Zod | Strict runtime validation of external API responses, environment variables, and local content collections. |
@@ -119,7 +127,7 @@
 | **Unofficial LeetCode GraphQL / GFG changes or Cloudflare blocks** | Missing or broken competitive stats. | Strict provider isolation, short fetch timeouts, stale-if-error retention, and verified manual fallback schema for GFG. |
 | **Unauthenticated GitHub REST limits (60 req/hr/IP)** | Rate-limit `403`/`429` errors under Vercel shared egress or spikes. | Conditional requests (`ETag` / `If-None-Match`), long server-side cache TTLs, optional server-only `GITHUB_TOKEN`, and snapshot fallback. |
 | **Heavy Three.js bundle degrading mobile LCP/battery** | Poor Core Web Vitals and janky mobile UX. | Single lightweight procedural 3D geometry (no multi-megabyte GLTFs), `next/dynamic` lazy load, reduced-motion / low-power fallback. |
-| **Empty/missing prior brief artifacts in local workspace** | Supplied *SIH Team Catalyst* links, education, skills, competitions, and historical stats are absent from this fresh workspace. | Enforce Milestone 0/2 intake gate to ingest the owner's prior brief verbatim before building `src/content/*`; never invent missing fields or links. |
+| **Incomplete project case-study details or unconfirmed hackathon statuses** | Risk of publishing unverified claims or inventing missing prose. | Mark unsupplied fields explicitly optional/pending; isolate `draft` (*The Unwritten Atlas*, *haX baby*, *CodeQuezt*) and `pending` (*UnsaidTalks*) out of public selectors and graph views. |
 
 ---
 

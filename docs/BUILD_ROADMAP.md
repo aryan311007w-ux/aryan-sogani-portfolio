@@ -9,8 +9,8 @@
 | Phase | Milestone Name | Primary Focus | Key Verification Gate |
 | :--- | :--- | :--- | :--- |
 | **M0** | **Design Approval & Content Intake** | Owner sign-off on Direction A + intake of verified bio, handles, projects, competitions, résumé PDF. | Signed-off design choice + raw owner asset inventory complete. |
-| **M1** | **Foundation, Tooling & Design Tokens** | Git init, Next.js App Router + TypeScript + Tailwind v4 `@theme`, fonts, MotionConfig, Vitest/Playwright setup. | Clean `npm run build`, lint, typecheck, and R3F/React 19 dependency verification. |
-| **M2** | **Content Schema & Referential Validator** | Zod schemas (`src/lib/schemas`), structured `src/content/*` modules, graph assembly engine. | `validate:content` unit tests pass with 100% foreign-key integrity. |
+| **M1** | **Foundation, Tooling & Design Tokens** | Git init, Next.js App Router + TypeScript + Tailwind v4 `@theme`, fonts, MotionConfig, `node:test` + Testing Library + `jsdom` + Playwright harness. | Clean `npm run build`, lint, typecheck, and `react@19.3.1` R3F-ready baseline (3D packages deferred to M5). |
+| **M2** | **Content Schema & Referential Validator** | Zod schemas (`src/lib/schemas`), structured `src/content/*` modules, résumé PDF check, `buildGraph.ts` engine. | `validate:content` and `node:test` suites pass with 100% foreign-key integrity and draft/pending gating. |
 | **M3** | **Editorial Core Shell & Static Portfolio Sections** | Masthead, Hero copy, About & Education, Projects Index + `/projects/[slug]`, Competitions, Skills, Experience/Certs, `/resume`, Contact. | Full semantic HTML + responsive layout readable with JS animations disabled. |
 | **M4** | **Statistics Providers & Resilience Layer** | GitHub, Codeforces, LeetCode, GeeksforGeeks providers, ETag/throttling, snapshot fallback, Telemetry Ledger UI. | Contract & failure-injection tests confirm graceful fallback on `403`/`429`/timeout. |
 | **M5** | **3D Hero Specimen & Engineering Journey Map** | Lazy R3F topological specimen + SVG fallback; interactive Journey Map Schematic + Accessible List + Inspector Drawer. | Zero-CLS verification, WebGL disabled test, `prefers-reduced-motion` pass, keyboard navigation pass. |
@@ -30,22 +30,22 @@
       - LeetCode: `https://leetcode.com/u/whitegalaxy4746/` (`whitegalaxy4746`)
       - Codeforces: `https://codeforces.com/profile/aryan311007w` (`aryan311007w`)
       - GeeksforGeeks: `https://www.geeksforgeeks.org/profile/aryan31d2xk` (`aryan31d2xk`)
-    * Preserved prior brief records: education, skills, verified competition records, historical platform statistics, bio, email, and résumé PDF.
-    * Initial project inputs:
-      - *SIH Team Catalyst*: verified project details and links supplied in the owner's brief.
-      - *The Unwritten Atlas: The Cursed Sea*: recorded in `draft` status only until repository and demo links are verified.
-    * Hackathon submissions & event identities without independent proof: explicitly flagged as `pending` or `draft`.
+  * Preserved owner brief records: Aryan Sogani profile, IIIT Pune B.Tech ECE (2025–2029, CGPA 8.45/10), categorized skills (without adding website stack TypeScript), verified and draft/pending competition records, November 30, 2026 historical coding baselines, bio, email, and `public/files/aryan-sogani-resume.pdf`.
+  * Initial project inputs:
+    - *SIH Team Catalyst* (`Societal Innovation Collaboration Portal`): verified team project record with documented personal contributions and links.
+    - *The Unwritten Atlas: The Cursed Sea*: recorded in `draft` status only until repository and live demo links are verified.
+  * Unverified / unconfirmed hackathon & coding competition records (*haX baby*, *CodeQuezt*, *UnsaidTalks*): flagged strictly as `draft` or `pending`.
 * **Exit Gate:** Owner explicitly approves Phase 1 start and confirms brief artifacts are attached for Milestone 2 ingestion.
 
 ---
 
 ### Milestone 1 — Foundation, Tooling & Design System Tokens
 * **Activities:**
-  * Initialize Git repository (`git init`) and `.gitignore` (excluding `.env*` secrets).
+  * Initialize Git repository (`git init`) and `.gitignore` (excluding `.env*` secrets and generated artifacts).
   * Scaffold Next.js App Router (TypeScript strict, ESLint, Tailwind CSS v4).
-  * Verify React 19 compatibility with `@react-three/fiber@^9`, `@react-three/drei@^10`, `three`, `motion`, and `zod`.
-  * Configure `next/font/google` (`Plus Jakarta Sans`, `Instrument Serif`, `JetBrains Mono`), `@theme` variables in `globals.css`, and global `<MotionConfig reducedMotion="user">` provider.
-  * Configure `next.config.ts` security headers and test harness (Vitest + Testing Library + Playwright).
+  * Pin `react@~19.3.1` (`<19.4`) for React Three Fiber v9 readiness while deferring `three`, `@types/three`, `@react-three/fiber`, and `@react-three/drei` installation until Milestone 5.
+  * Configure `next/font/google` (`Plus Jakarta Sans`, `Instrument Serif`, `JetBrains Mono`), `@theme` variables in `globals.css` (`--accent-primary: #c43b12`, `--accent-signal: #d9481e`), and global `<MotionConfig reducedMotion="user">` provider.
+  * Configure `next.config.ts` security headers and approved test harness: Node.js built-in `node:test`, `node:assert/strict`, `tsx --test`, Testing Library, `jsdom`, and Playwright (no Vite or Vitest).
 * **Testable Deliverables:**
   * `npm run typecheck && npm run lint && npm run build` passes cleanly.
   * Design token preview page renders verified AA/AAA contrast ratios across light (and optional dark) polarity.
@@ -54,12 +54,13 @@
 
 ### Milestone 2 — Content Schema & Journey Graph Validator
 * **Activities:**
-  * Implement Zod schemas defined in [CONTENT_SCHEMA.md](file:///c:/developer-portfolio/docs/CONTENT_SCHEMA.md) including `publicationStatus` gating (`verified` vs `pending` / `draft`).
-  * Populate `src/content/*` with verified owner records from the prior brief (*SIH Team Catalyst*, preserved education, skills, verified competitions, and historical stats baselines), keeping *The Unwritten Atlas: The Cursed Sea* in `draft` and unverified hackathon submissions/events in `pending`/`draft`.
-  * Implement public filtering selectors (`getPublicProjects()`, `getPublicCompetitions()`) and graph builder (`src/lib/journey/buildGraph.ts`) merging verified edges (`skillIds`, `competitionId`, `EVOLVED_TO`) with deterministic swimlane coordinates.
-  * Add `npm run validate:content` CLI check wired into CI/prebuild.
+  * Update Zod schemas defined in [CONTENT_SCHEMA.md](file:///c:/developer-portfolio/docs/CONTENT_SCHEMA.md) including `publicationStatus` gating (`verified` vs `pending` / `draft`), team vs individual ownership, and explicit 6-tier data provenance metadata.
+  * Populate `src/content/*` with verified owner records (*SIH Team Catalyst* team contributions & links, education, categorized skills, competition records, and November 30, 2026 historical stats baselines), keeping *The Unwritten Atlas: The Cursed Sea*, *haX baby*, and *CodeQuezt* in `draft`, and *UnsaidTalks* in `pending`.
+  * Verify `public/files/aryan-sogani-resume.pdf` exists and is a valid PDF, and attach its metadata without altering the file.
+  * Implement public filtering selectors (`getPublicProjects()`, `getPublicCompetitions()`, `getCompletedAchievements()`) and graph builder (`src/lib/journey/buildGraph.ts`) producing deterministic nodes/edges with zero dangling references and zero leaked draft nodes.
+  * Wire `validatePortfolioDataset()` and résumé asset validation into `npm run validate:content`.
 * **Testable Deliverables:**
-  * Unit tests verify schema rejection on invalid dates, dangling `skillIds`, verified projects lacking URLs, or negative metrics, AND verify `draft`/`pending` entries are excluded from public selectors.
+  * `node:test` + `node:assert/strict` suites (`npm test`) verify all 15 required schema, provenance, publication-gating, résumé-asset, and Journey Graph determinism checks.
   * `npm run validate:content` exits `0`.
 
 ---
@@ -93,6 +94,7 @@
 
 ### Milestone 5 — 3D Hero Specimen & Interactive Engineering Journey Map
 * **Activities:**
+  * Install 3D dependencies (`three`, `@types/three`, `@react-three/fiber@^9`, `@react-three/drei@^10`) deferred from M1 and verify clean React `19.3.1` build compatibility.
   * Build procedural `HeroScene3D` (matte architectural lattice + wireframe accents) loaded via `next/dynamic({ ssr: false })` inside `HeroSpecimenLoader`.
   * Build high-craft `HeroSvgFallback` activated on non-WebGL contexts, `prefers-reduced-motion: reduce`, or WebGL context loss.
   * Build `EngineeringJourneyMap`:

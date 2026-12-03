@@ -1,208 +1,143 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { describe, it } from "node:test";
-import { VERIFIED_PROFILES } from "@/content/verified-profiles";
+import { PORTFOLIO_DATASET } from "@/content/portfolio";
+import { validateResumePdfAsset } from "@/lib/content/resume";
 import {
+  getCompletedAchievements,
   getPublicCompetitions,
   getPublicProjectBySlug,
   getPublicProjects,
 } from "@/lib/content/selectors";
 import { validatePortfolioDataset } from "@/lib/content/validator";
-import type { PortfolioDataset } from "@/lib/schemas";
 
-function buildTestFixture(): PortfolioDataset {
-  return {
-    profile: {
-      fullName: "Test Fixture Owner",
-      headline: "Software Engineering Monograph Test Fixture",
-      editorialThesis:
-        "Synthetic test-only thesis validating referential integrity and publication gating.",
-      aboutParagraphs: [
-        "Synthetic unit-test paragraph verifying schema validation rules only.",
-      ],
-      location: "Test Location",
-      availabilityStatus: {
-        label: "Fixture Status",
-        acceptingOpportunities: true,
-        updatedAt: "2026-12-03",
-      },
-      contactEmail: "test@example.com",
-      resume: {
-        pdfPublicPath: "/resume/test.pdf",
-        fileName: "test.pdf",
-        lastUpdated: "2026-12-03",
-      },
-      platformHandles: VERIFIED_PROFILES.handles,
-      socials: VERIFIED_PROFILES.links,
-    },
-    education: [
-      {
-        id: "edu-test-university",
-        institution: "Test University",
-        location: "Test City",
-        degree: "B.Tech",
-        fieldOfStudy: "Computer Science",
-        startDate: "2024-08",
-        endDate: "Present",
-        honors: [],
-        relevantCoursework: [],
-        linkedSkillIds: ["skill-typescript"],
-      },
-    ],
-    skills: [
-      {
-        id: "skill-typescript",
-        name: "TypeScript",
-        category: "languages",
-        coreFocus: true,
-        journeyDomain: "fullstack",
-      },
-    ],
-    projects: [
-      {
-        id: "proj-verified-sample",
-        slug: "verified-sample",
-        title: "Verified Sample Project",
-        publicationStatus: "verified",
-        tagline: "Verified fixture project meeting all publication gates.",
-        category: "systems",
-        featured: true,
-        displayOrder: 1,
-        timeframe: { start: "2025-09", end: "2025-12" },
-        role: "Lead Engineer",
-        status: "production",
-        links: { repositoryUrl: "https://github.com/example/verified-sample" },
-        skillIds: ["skill-typescript"],
-        verifiedMetrics: [],
-        caseStudy: {
-          problemStatement:
-            "Synthetic problem statement of sufficient length for schema testing.",
-          constraints: ["Deterministic build validation"],
-          architectureOverview:
-            "Synthetic architecture overview describing modular server validation.",
-          keyDecisionsAndTradeoffs: [
-            {
-              decision: "Adopt Zod schema validation",
-              rationale: "Enforces compile and build-time data consistency.",
-            },
-          ],
-          outcomesAndLearnings: [
-            "Verified clean rejection of dangling references.",
-          ],
-        },
-      },
-      {
-        id: "proj-draft-atlas",
-        slug: "the-unwritten-atlas-cursed-sea",
-        title: "The Unwritten Atlas: The Cursed Sea",
-        publicationStatus: "draft",
-        tagline: "Draft project held out of public routes until links verify.",
-        category: "frontend-3d",
-        featured: false,
-        displayOrder: 2,
-        timeframe: { start: "2026-01", end: "Ongoing" },
-        role: "Author",
-        status: "in-progress",
-        links: {},
-        skillIds: ["skill-typescript"],
-        verifiedMetrics: [],
-      },
-    ],
-    competitions: [
-      {
-        id: "comp-verified-sample",
-        publicationStatus: "verified",
-        eventIdentityVisibility: "public",
-        eventName: "Verified Contest Fixture",
-        organizer: "Test Organizer",
-        type: "hackathon",
-        date: "2025-11",
-        resultOrPlacement: "Winner",
-        role: "Engineer",
-        summary:
-          "Synthetic verified competition fixture linking to verified project.",
-        verification: {
-          status: "verified-link",
-          proofUrl: "https://example.com/proof",
-          proofLabel: "Official Proof",
-        },
-        linkedProjectId: "proj-verified-sample",
-        skillIds: ["skill-typescript"],
-      },
-      {
-        id: "comp-pending-fixture",
-        publicationStatus: "pending",
-        eventIdentityVisibility: "redacted",
-        type: "hackathon",
-        date: "2026-02",
-        role: "Engineer",
-        summary: "Pending unverified submission that must stay hidden publicly.",
-        skillIds: ["skill-typescript"],
-      },
-    ],
-    experience: [],
-    achievements: [],
-    certifications: [],
-    journeyEdges: [
-      {
-        id: "edge-skill-proj",
-        sourceId: "skill-typescript",
-        targetId: "proj-verified-sample",
-        relation: "APPLIED_IN",
-      },
-    ],
-    historicalBaselines: [],
-  };
-}
-
-describe("validatePortfolioDataset & public selectors", () => {
-  it("passes valid dataset and hides draft/pending items from public selectors", () => {
-    const dataset = buildTestFixture();
-    const result = validatePortfolioDataset(dataset);
-
+describe("PORTFOLIO_DATASET integrity & exclusion rules", () => {
+  it("validates the complete Milestone 2 portfolio dataset cleanly", () => {
+    const result = validatePortfolioDataset(PORTFOLIO_DATASET);
     assert.equal(result.valid, true);
     assert.deepEqual(result.issues, []);
     assert.equal(result.summary.verifiedProjects, 1);
     assert.equal(result.summary.draftProjects, 1);
-    assert.equal(result.summary.verifiedCompetitions, 1);
-    assert.equal(result.summary.pendingOrDraftCompetitions, 1);
-
-    const publicProjects = getPublicProjects(dataset.projects);
-    assert.equal(publicProjects.length, 1);
-    assert.equal(publicProjects[0]?.id, "proj-verified-sample");
-    assert.equal(
-      getPublicProjectBySlug(dataset.projects, "the-unwritten-atlas-cursed-sea"),
-      undefined
-    );
-
-    const publicCompetitions = getPublicCompetitions(dataset.competitions);
-    assert.equal(publicCompetitions.length, 1);
-    assert.equal(publicCompetitions[0]?.id, "comp-verified-sample");
+    assert.equal(result.summary.verifiedCompetitions, 4);
+    assert.equal(result.summary.pendingOrDraftCompetitions, 3);
+    assert.equal(result.summary.skills, 22);
+    assert.equal(result.summary.historicalBaselines, 3);
   });
 
-  it("detects dangling skillIds, dangling journey edges, and verified competitions referencing draft projects", () => {
-    const dataset = buildTestFixture();
-    dataset.projects[0]!.skillIds.push("skill-nonexistent");
-    dataset.journeyEdges.push({
+  it("Test 5: ensures excluded legacy project names are absent and TypeScript is excluded from personal skills", () => {
+    const excludedLegacyToken = ["crypto", "guard"].join("");
+    const serialized = JSON.stringify(PORTFOLIO_DATASET).toLowerCase();
+    assert.equal(serialized.includes(excludedLegacyToken), false);
+    assert.equal(
+      PORTFOLIO_DATASET.skills.some(
+        (skill) => skill.name.toLowerCase() === "typescript"
+      ),
+      false
+    );
+  });
+
+  it("Test 6: excludes The Unwritten Atlas: The Cursed Sea from public projects", () => {
+    const publicProjects = getPublicProjects(PORTFOLIO_DATASET.projects);
+    assert.equal(publicProjects.length, 1);
+    assert.equal(publicProjects[0]?.id, "proj-sih-team-catalyst");
+    assert.equal(
+      getPublicProjectBySlug(
+        PORTFOLIO_DATASET.projects,
+        "the-unwritten-atlas-the-cursed-sea"
+      ),
+      undefined
+    );
+  });
+
+  it("Test 7: excludes pending and draft competitions from public listings and completed achievements", () => {
+    const publicCompetitions = getPublicCompetitions(
+      PORTFOLIO_DATASET.competitions
+    );
+    const publicIds = publicCompetitions.map((c) => c.id);
+    assert.ok(publicIds.includes("comp-cortex-2026"));
+    assert.ok(publicIds.includes("comp-smart-india-hackathon"));
+    assert.ok(publicIds.includes("comp-toggle-wars"));
+    assert.ok(publicIds.includes("comp-agntid-security-challenge"));
+    assert.equal(publicIds.includes("comp-hax-baby"), false);
+    assert.equal(publicIds.includes("comp-codequezt"), false);
+    assert.equal(publicIds.includes("comp-unsaidtalks"), false);
+
+    const achievements = getCompletedAchievements(
+      PORTFOLIO_DATASET.competitions,
+      PORTFOLIO_DATASET.achievements
+    );
+    const achievementIds = achievements.map((a) => a.id);
+    assert.deepEqual(
+      achievementIds.slice().sort(),
+      ["comp-cortex-2026", "comp-smart-india-hackathon"].sort()
+    );
+    assert.equal(achievementIds.includes("comp-unsaidtalks"), false);
+    assert.equal(achievementIds.includes("comp-hax-baby"), false);
+    assert.equal(achievementIds.includes("comp-codequezt"), false);
+  });
+
+  it("rejects dangling references and verified competitions linking to draft projects", () => {
+    const mutated = structuredClone(PORTFOLIO_DATASET);
+    mutated.projects[0]!.skillIds.push("skill-nonexistent");
+    mutated.journeyEdges.push({
       id: "edge-broken",
-      sourceId: "skill-typescript",
+      sourceId: "skill-react",
       targetId: "proj-missing",
       relation: "APPLIED_IN",
     });
-    dataset.competitions[0]!.linkedProjectId = "proj-draft-atlas";
+    mutated.competitions[1]!.linkedProjectId = "proj-unwritten-atlas";
 
-    const result = validatePortfolioDataset(dataset);
+    const result = validatePortfolioDataset(mutated);
     assert.equal(result.valid, false);
     const messages = result.issues.map((i) => i.message);
     assert.ok(
       messages.some((m) => m.includes('Unknown skillId "skill-nonexistent"'))
     );
     assert.ok(
-      messages.some((m) => m.includes('Dangling edge targetId "proj-missing"'))
+      messages.some((m) => m.includes('Missing target node reference "proj-missing"'))
     );
     assert.ok(
       messages.some((m) =>
         m.includes("cannot publicly reference non-verified project")
       )
     );
+  });
+});
+
+describe("Résumé PDF asset verification", () => {
+  it("Test 14: résumé metadata references the real valid PDF at /files/aryan-sogani-resume.pdf", () => {
+    assert.equal(
+      PORTFOLIO_DATASET.profile.resume.pdfPublicPath,
+      "/files/aryan-sogani-resume.pdf"
+    );
+    const check = validateResumePdfAsset(
+      PORTFOLIO_DATASET.profile.resume.pdfPublicPath
+    );
+    assert.equal(check.valid, true);
+    assert.ok((check.sizeBytes ?? 0) > 0);
+  });
+
+  it("Test 15: reports missing or invalid non-PDF résumé assets", () => {
+    const missingCheck = validateResumePdfAsset("/files/does-not-exist.pdf");
+    assert.equal(missingCheck.valid, false);
+    assert.match(missingCheck.error ?? "", /Missing résumé PDF/i);
+
+    const tempPublicDir = fs.mkdtempSync(path.join(os.tmpdir(), "resume-test-"));
+    try {
+      const filesDir = path.join(tempPublicDir, "files");
+      fs.mkdirSync(filesDir, { recursive: true });
+      fs.writeFileSync(path.join(filesDir, "corrupt.pdf"), "NOT_A_PDF_HEADER");
+
+      const invalidCheck = validateResumePdfAsset(
+        "/files/corrupt.pdf",
+        tempPublicDir
+      );
+      assert.equal(invalidCheck.valid, false);
+      assert.match(invalidCheck.error ?? "", /not a valid PDF/i);
+    } finally {
+      fs.rmSync(tempPublicDir, { recursive: true, force: true });
+    }
   });
 });

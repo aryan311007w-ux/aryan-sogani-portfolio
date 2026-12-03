@@ -22,7 +22,7 @@
 | `/projects` | Static / Build-validated Server Component | Full filterable index of **verified** engineering projects (`getPublicProjects()`; drafts excluded). |
 | `/projects/[slug]` | `generateStaticParams` (SSG) | Deep-dive engineering case study for verified projects only (e.g., *SIH Team Catalyst*); `draft` slugs return `404` (`notFound()`) in production. |
 | `/journey` | Server Component + Client Graph Island | Dedicated full-viewport Engineering Journey Map view built strictly from `verified` nodes/edges (`?node=<id>`). |
-| `/resume` | Static Server Component + Print CSS | Clean, print-optimized web résumé synced from verified schema entities, with one-click download link to the static PDF (`/resume/resume.pdf`). |
+| `/resume` | Static Server Component + Print CSS | Clean, print-optimized web résumé synced from verified schema entities, with one-click download link to the static PDF (`/files/aryan-sogani-resume.pdf`). |
 | `/api/stats` | Route Handler (`GET`) | Optional read-only diagnostics/refresh endpoint returning sanitized `ProviderEnvelope` telemetry statuses for configured profiles (`aryan311007w-ux`, `whitegalaxy4746`, `aryan311007w`, `aryan31d2xk`). |
 | `/api/revalidate` | Route Handler (`POST`) | Secret-protected (`REVALIDATION_SECRET` header) webhook for manual or GitHub Actions scheduled cache invalidation (`revalidateTag`). |
 | `/sitemap.ts` & `/robots.ts` | Metadata Route Handlers | Dynamic sitemap covering `/`, `/projects`, verified `/projects/[slug]` routes only, `/journey`, `/resume`, plus clean crawler directives. |
@@ -35,7 +35,8 @@
 c:\developer-portfolio\
 ├── docs/                           # Architecture & planning specs (current phase)
 ├── public/
-│   ├── resume/                     # Versioned PDF résumé asset
+│   ├── files/
+│   │   └── aryan-sogani-resume.pdf # Owner's static résumé PDF (untouched asset)
 │   └── og/                         # Static or generated Open Graph images
 ├── data/
 │   ├── snapshots/                  # Committed last-known-good JSON snapshots (cold-start safety)
@@ -58,26 +59,24 @@ c:\developer-portfolio\
 │   │       ├── stats/route.ts
 │   │       └── revalidate/route.ts
 │   ├── content/                    # Owner-authored structured portfolio data
-│   │   ├── profile.ts              # Verified handles & links (GitHub, LinkedIn, LC, CF, GFG)
-│   │   ├── education.ts            # Preserved from owner content brief
-│   │   ├── experience.ts
-│   │   ├── skills.ts               # Preserved from owner content brief
-│   │   ├── projects.ts             # Verified projects (SIH Team Catalyst) + gated drafts (The Unwritten Atlas: The Cursed Sea)
-│   │   ├── competitions.ts         # Verified records + pending/draft unverified submissions
-│   │   ├── achievements.ts
+│   │   ├── profile.ts              # Aryan Sogani profile, bio, email, résumé metadata, 5 verified profiles
+│   │   ├── verified-profiles.ts    # External profile registry (GitHub, LinkedIn, LC, CF, GFG)
+│   │   ├── education.ts            # IIIT Pune B.Tech ECE (2025–2029, CGPA 8.45/10, coursework)
+│   │   ├── experience.ts           # Empty until verified work experience is supplied
+│   │   ├── skills.ts               # Categorized skills (excludes website stack TypeScript)
+│   │   ├── projects.ts             # SIH Team Catalyst (verified) + The Unwritten Atlas (draft)
+│   │   ├── competitions.ts         # Verified + draft (haX baby, CodeQuezt) + pending (UnsaidTalks)
+│   │   ├── achievements.ts         # Empty / derived from verified achievements
+│   │   ├── historical-stats.ts     # Nov 30, 2026 historical baselines (LC, CF, GFG)
 │   │   ├── selectors.ts            # Public publicationStatus === "verified" filtering selectors
+│   │   ├── portfolio.ts            # Assembled PortfolioDataset export
 │   │   └── journey-graph.ts        # Derived + curated edges linking verified nodes only
 │   ├── lib/
-│   │   ├── schemas/                # Zod schemas for content + provider outputs
-│   │   ├── providers/              # Isolated server-only platform adapters
-│   │   │   ├── types.ts            # StatsProvider<T>, ProviderEnvelope<T>
-│   │   │   ├── github.ts
-│   │   │   ├── codeforces.ts
-│   │   │   ├── leetcode.ts
-│   │   │   ├── geeksforgeeks.ts
-│   │   │   └── registry.ts
-│   │   ├── cache/                  # Cache + snapshot + optional Upstash Redis persistence
-│   │   └── journey/                # Graph builder, topological layout, integrity validator
+│   │   ├── schemas/                # Zod schemas for content + provenance + provider contracts
+│   │   ├── content/                # validator.ts, selectors.ts, resume.ts (PDF check)
+│   │   ├── providers/              # Isolated server-only platform adapters (Milestone 4)
+│   │   ├── cache/                  # Cache + snapshot + optional Upstash Redis persistence (Milestone 4)
+│   │   └── journey/                # buildGraph.ts (deterministic verified Journey Graph builder)
 │   └── components/
 │       ├── providers/              # MotionProvider, ThemeProvider
 │       ├── layout/                 # MastheadNav, FolioSection, Footer

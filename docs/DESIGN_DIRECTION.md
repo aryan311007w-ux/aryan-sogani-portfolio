@@ -19,9 +19,9 @@ An engineering publication and architectural drafting broadsheet rendered for th
   * Primary Ink: `#141413` (Charcoal Carbon — ~16.5:1 contrast on bone)
   * Secondary Ink: `#52524E` (Graphite — >=7:1 AA/AAA compliant)
   * Structural Hairline: `#D8D3C8` (Warm Rule)
-  * Distinctive Accent: `#D9481E` (Signal Vermilion — hover highlights, live sync beacons, active Journey Map edges)
-  * Status Semantics: Live `#1E7A4C` (Deep Botanical), Cached `#9E6313` (Ochre), Manual Verified `#2E5A88` (Prussian Slate)
-  * *Optional Polarity Mode:* Supports a user-toggled Editorial Obsidian theme (`#111210` ground, `#F3F1EA` ink, `#FF6338` vermilion) preserving identical grid geometry and typographic hierarchy.
+  * Distinctive Accent: `#C43B12` (`--accent-primary` for accessible text and interactive UI >= 4.5:1 contrast on `#F6F4EF`; white-on-accent >= 4.9:1) + `#D9481E` (`--accent-signal` reserved strictly for decorative graphic marks, registration dots, and visual beacons)
+  * Status Semantics: Live `#1B6D43`, Cached `#8F560E`, Manual Verified `#26507A`, Historical Baseline `#4F4673`
+  * *Optional Polarity Mode:* Supports a user-toggled Editorial Obsidian theme (`#111210` ground, `#F3F1EA` ink, `#FF6E42` `--accent-primary`, `#FF6338` `--accent-signal`) preserving identical grid geometry and typographic hierarchy.
 * **Typography Pairing (`next/font/google`):**
   * **Display Voice:** `Instrument Serif` (selective italic editorial emphasis in hero thesis and section openers) paired with `Space Grotesk` or `Plus Jakarta Sans` for crisp structural headings.
   * **Body Copy:** `Plus Jakarta Sans` (high legibility across long-form case studies, clean proportions).
@@ -103,7 +103,7 @@ A high-contrast, Swiss-brutalist engineering gazette inspired by print technical
 *(With optional user-toggled Dark Ink Polarity sharing identical structural tokens and Signal Vermilion accent.)*
 
 **Why Proposal A is optimal for Developer HQ:**
-1. **Immediate Distinction Without Visual Gimmicks:** Most AI-assisted or template portfolios default to dark `#09090b` backgrounds, violet gradients, and glowing borders. Opening on a crisp `#F6F4EF` archival sheet with razor-thin rules, expressive editorial serif phrasing, and a Signal Vermilion (`#D9481E`) accent establishes human taste and authority within one second.
+1. **Immediate Distinction Without Visual Gimmicks:** Most AI-assisted or template portfolios default to dark `#09090b` backgrounds, violet gradients, and glowing borders. Opening on a crisp `#F6F4EF` archival sheet with razor-thin rules, expressive editorial serif phrasing, and a Signal Vermilion palette (`--accent-primary: #C43B12` for accessible text/UI and `--accent-signal: #D9481E` for decorative graphic marks) establishes human taste and authority within one second.
 2. **Respects the Engineering Substance:** Developer HQ combines 14 deep content modules—long case studies, education, experience, competitive ratings, LeetCode matrices, GitHub repos, and an interactive Journey Map. An editorial-atelier grid handles high information density gracefully without visual fatigue.
 3. **Elevates the Single 3D Specimen:** A matte, architecturally lit procedural specimen with crisp wireframe edges looks refined on warm bone—like an industrial design object from Dieter Rams or Teenage Engineering—rather than a glowing space orb.
 4. **Honest Telemetry Language:** Monospace stamps (`SOURCE: CODEFORCES API · SYNCED` / `SOURCE: GEEKSFORGEEKS MANUAL LEDGER`) look native to an archival engineering ledger, making the honest GeeksforGeeks manual/historical fallback badge feel intentional and trustworthy rather than an error state—and keeping unverified drafts cleanly outside the public monograph.
@@ -120,18 +120,24 @@ A high-contrast, Swiss-brutalist engineering gazette inspired by print technical
   --bg-subtle: #efece4;
   --ink-primary: #141413;
   --ink-secondary: #52524e;
-  --ink-muted: #76756e;
+  --ink-muted: #63625c;
   --border-hairline: #d8d3c8;
   --border-strong: #141413;
-  --accent-primary: #d9481e;
-  --accent-hover: #b93813;
+  --accent-primary: #c43b12;
+  --accent-signal: #d9481e;
+  --accent-hover: #a6300d;
   --accent-soft: #fae8e2;
-  --status-live: #1e7a4c;
-  --status-cached: #9e6313;
-  --status-manual: #2e5a88;
+  --accent-on-solid: #ffffff;
+  --status-live: #1b6d43;
+  --status-cached: #8f560e;
+  --status-manual: #26507a;
+  --status-baseline: #4f4673;
 }
 ```
-*All text pairs MUST verify >= 4.5:1 contrast for body copy and >= 3:1 for large display / graphical indicators.*
+*Token Separation Rule:*
+- `--accent-primary: #c43b12;` is used for **accessible text and interactive UI** (links, focus rings, interactive labels, solid CTA surfaces) to maintain WCAG 2.2 AA contrast (`>= 4.5:1`).
+- `--accent-signal: #d9481e;` is reserved exclusively for **decorative graphic marks** (masthead square indicator, geometric registration crosshairs, non-text visual motifs).
+- All text pairs MUST verify `>= 4.5:1` contrast for body copy and `>= 3:1` for large display / graphical indicators.
 
 ### 4.2 Typographic Scale & Rhythm
 - **Display Hero (`clamp(2.5rem, 6vw, 5.25rem)`):** `Plus Jakarta Sans` weight `600`, tight tracking (`-0.03em`), line-height `1.02`, paired with `Instrument Serif` italic emphasis for key conceptual phrases.

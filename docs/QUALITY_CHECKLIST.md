@@ -15,9 +15,10 @@ Every item below MUST pass verification prior to merging production releases.
 ## 2. Data Integrity, Honesty & Schema Validation
 - [ ] **Zero Fabricated Metrics:** Every number, project, internship, certification, and hackathon placement is verified by the portfolio owner and preserved accurately from the owner's brief.
 - [ ] **Publication Gating Verified:**
-  - [ ] *SIH Team Catalyst* renders with verified project details and links.
-  - [ ] *The Unwritten Atlas: The Cursed Sea* remains in `draft` status (excluded from public `/`, `/projects`, `/projects/[slug]`, `/journey`, and `sitemap.xml`) until its repository and live demo are verified.
-  - [ ] All unverified hackathon submissions and unverified event identities remain in `pending`/`draft` status and do not appear in public production HTML or JSON-LD.
+  - [ ] *SIH Team Catalyst* (`Societal Innovation Collaboration Portal`) renders as a **team project** with documented personal contributions and verified links.
+  - [ ] *The Unwritten Atlas: The Cursed Sea*, *haX baby*, and *CodeQuezt* (categorized as `coding-competition`, not hackathon) remain in `draft` status (excluded from public selectors, routes, Journey Graph, and `sitemap.xml`) until verified.
+  - [ ] *UnsaidTalks* (`AI-Powered Career Development Hackathon`) remains in `pending` status and never renders as a completed submission or achievement.
+- [ ] **Data Provenance Verified:** Six-tier source distinction (`owner-supplied`, `resume-supported`, `verified-public-link`, `historical-snapshot`, `pending-verification`, `draft`) accurately separates résumé-supported claims (e.g., CORTEX 2026) from publicly verified URLs and historical baselines (`2026-11-30`).
 - [ ] **Verified Profile Links Exactness:**
   - [ ] GitHub links to `https://github.com/aryan311007w-ux` (`aryan311007w-ux`)
   - [ ] LinkedIn links to `https://www.linkedin.com/in/aryan-jain-361a5b380/`
@@ -74,6 +75,6 @@ Every item below MUST pass verification prior to merging production releases.
 
 ## 7. Responsive Layout, SEO & Deployment Readiness
 - [ ] **Viewport QA:** Visually verified at `375x812` (mobile), `768x1024` (tablet), `1280x800` (laptop), and `1440x900` (desktop) with zero horizontal scroll (`scrollWidth <= innerWidth`).
-- [ ] **Résumé Asset:** `/resume/resume.pdf` downloads cleanly with correct filename and headers; `/resume` prints cleanly to A4/Letter via `@media print`.
+- [ ] **Résumé Asset:** `/files/aryan-sogani-resume.pdf` exists on disk as a valid readable PDF (`%PDF-` header / `%%EOF`), remains unmodified, and downloads cleanly with `Download Résumé`; `/resume` prints cleanly to A4/Letter via `@media print`.
 - [ ] **SEO & Sharing:** Valid `<title>`, `<meta description>`, canonical links, Open Graph image previews, `robots.txt`, `sitemap.xml`, and JSON-LD `Person` metadata verified.
 - [ ] **License Compliance:** Third-party packages, fonts, and any inspiration patterns verified under permissive licenses (MIT/Apache-2.0/SIL OFL); zero unattributed code copying.

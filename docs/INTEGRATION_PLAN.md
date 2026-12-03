@@ -142,7 +142,18 @@ A lightweight GitHub Actions cron workflow (`.github/workflows/sync-snapshots.ym
 * **Execution Strategy:**
   1. **Default Mode (`GFG_ADAPTER_MODE="manual"`):** Reads and Zod-validates `data/manual/geeksforgeeks.json`. Returns `status: "manual"`, displaying exact owner-verified metrics (or `"Not disclosed"` for `null` fields), the exact `verifiedAt` date, and a direct link to `https://www.geeksforgeeks.org/profile/aryan31d2xk`.
   2. **Optional Adapter Mode (`GFG_ADAPTER_MODE="endpoint"` + server-only `GFG_ENDPOINT_URL`):** Attempts a `3.5s` fetch against an owner-controlled microservice endpoint, validates via Zod, and falls back instantly to `data/manual/geeksforgeeks.json` on any error, timeout, or malformed payload.
-* **Zero Fabrication Rule:** Never hardcode default numbers in TypeScript components. If `data/manual/geeksforgeeks.json` is not yet populated by the owner, show a clean `"Manual profile link — awaiting owner verification"` state linking to `https://www.geeksforgeeks.org/profile/aryan31d2xk`.
+* **Zero Fabrication Rule:** Never hardcode unverified current numbers in TypeScript components. Historical snapshots dated `2026-11-30` (LeetCode `168+`, Codeforces rating `1277` / `100+`, GeeksforGeeks `103+`) are stored in provider-independent baseline records (`isLiveData: false`, `"historical-snapshot"` provenance) and MUST always be labelled as historical snapshots rather than live API data until superseded by Milestone 4 integrations.
+
+### 3.5 Data Provenance & Testing Verification Alignment
+All integrations and fallback records distinguish six explicit provenance classes:
+1. **User-supplied & résumé-supported (`owner-supplied` / `resume-supported`)** — Claims supported only by the owner's supplied résumé MUST NOT be labelled as independently publicly verified.
+2. **Verified public links (`verified-public-link`)** — Backed by supplied public URLs (profiles, repos, event pages, demos).
+3. **Historical statistics (`historical-snapshot`)** — Snapshot records explicitly dated (`2026-11-30`) with `isLiveData: false`.
+4. **Pending claims (`pending-verification`)** — Unconfirmed submissions (`UnsaidTalks`).
+5. **Draft content (`draft`)** — Unverified projects or unconfirmed event identities (`The Unwritten Atlas`, `haX baby`, `CodeQuezt`).
+6. **Future API-provided telemetry (`live`)** — Reserved for Milestone 4 provider adapters.
+
+Testing of provider contracts and fallback behavior uses the approved stack: Node.js built-in `node:test`, `node:assert/strict`, `tsx --test`, Testing Library, `jsdom`, and Playwright (no Vite or Vitest).
 
 ---
 
@@ -176,4 +187,4 @@ A lightweight GitHub Actions cron workflow (`.github/workflows/sync-snapshots.ym
 | **R-05** | **Serverless cold start loses in-memory fallback when upstream API is down** | Medium | Medium | Tier 3 repo-committed JSON snapshots (`data/snapshots/*.snapshot.json`) + optional Upstash Redis Tier 2. |
 | **R-06** | **Three.js / R3F bundle bloats mobile JS or fails on headless/low-GPU devices** | Medium | High | Procedural geometry only, `next/dynamic({ ssr: false })`, `prefers-reduced-motion` + WebGL probe + `HeroSvgFallback`. |
 | **R-07** | **Engineering Journey Map SVG becomes unusable on mobile screens or screen readers** | Medium | High | Dual-mode architecture: responsive SVG Schematic on desktop/tablet + semantic interactive Accessible List View as mobile default and manual toggle. |
-| **R-08** | **React 19 peer dependency conflicts with 3D ecosystem libraries** | Low-Med | Medium | Pin `@react-three/fiber@^9` and `@react-three/drei@^10` verified for React 19; verify clean install and production build in Milestone 1 before building scene. |
+| **R-08** | **React 19 peer dependency conflicts with 3D ecosystem libraries** | Low-Med | Medium | Pin `react@~19.3.1` (`<19.4`) from Milestone 1 and defer installing `@react-three/fiber@^9`, `@react-three/drei@^10`, `three`, and `@types/three` until Milestone 5, verifying clean production build prior to implementing the 3D scene. |
