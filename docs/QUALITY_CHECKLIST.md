@@ -78,3 +78,8 @@ Every item below MUST pass verification prior to merging production releases.
 - [ ] **Résumé Asset:** `/files/aryan-sogani-resume.pdf` exists on disk as a valid readable PDF (`%PDF-` header / `%%EOF`), remains unmodified, and downloads cleanly with `Download Résumé`; `/resume` prints cleanly to A4/Letter via `@media print`.
 - [ ] **SEO & Sharing:** Valid `<title>`, `<meta description>`, canonical links, Open Graph image previews, `robots.txt`, `sitemap.xml`, and JSON-LD `Person` metadata verified.
 - [ ] **License Compliance:** Third-party packages, fonts, and any inspiration patterns verified under permissive licenses (MIT/Apache-2.0/SIL OFL); zero unattributed code copying.
+
+---
+
+## 8. Browser & Runtime QA Notes
+- **External Browser-Extension Hydration Warning (`cz-shortcut-listen="true"` on `<body>`):** Documented as an external development-browser extension issue (injected by ColorZilla before React hydration). [layout.tsx](file:///c:/developer-portfolio/src/app/layout.tsx) emits `<body className="flex min-h-dvh flex-col bg-canvas text-ink">` with no `cz-shortcut-listen` attribute and intentionally omits `suppressHydrationWarning` on `<body>` (`suppressHydrationWarning` is scoped solely to `<html>` for `ThemeProvider`'s `.dark` class). Verification against live `next dev` in clean, extension-free Playwright Chromium (`1440x900`, `390x844`, and dark-polarity reload across `/`, `/projects`, `/projects/societal-innovation-collaboration-portal`, and `/resume`) confirmed zero hydration mismatch warnings and zero console/page errors. Reproduce or audit hydration warnings in an extension-free / incognito browser context rather than suppressing `<body>` warnings.

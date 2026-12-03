@@ -1,0 +1,258 @@
+import fs from "node:fs";
+import path from "node:path";
+import { expect, test } from "@playwright/test";
+
+const SCREENSHOT_DIR = path.resolve(
+  process.cwd(),
+  "test-results",
+  "screenshots"
+);
+
+function ensureScreenshotDir() {
+  fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
+}
+
+async function waitForPageReady(page: import("@playwright/test").Page) {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  await page.waitForTimeout(300);
+}
+
+async function assertNoHorizontalOverflow(
+  page: import("@playwright/test").Page
+) {
+  const overflow = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }));
+  expect(
+    overflow.scrollWidth,
+    `Horizontal overflow detected: scrollWidth=${overflow.scrollWidth}, innerWidth=${overflow.innerWidth}`
+  ).toBeLessThanOrEqual(overflow.innerWidth);
+}
+
+test.describe("Developer HQ Milestone 3 — Browser & Responsive Audit", () => {
+  test.beforeAll(() => {
+    ensureScreenshotDir();
+  });
+
+  test("Desktop 1440x900 renders all public routes cleanly with zero console errors", async ({
+    page,
+    request,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on("pageerror", (err) => consoleErrors.push(err.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") {
+        consoleErrors.push(msg.text());
+      }
+    });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/", { waitUntil: "load" });
+    await waitForPageReady(page);
+
+    await expect(page).toHaveTitle(
+      "Aryan Sogani — Portfolio | Full-Stack Developer & Competitive Programmer"
+    );
+    await expect(page.locator("header")).toBeVisible();
+    await expect(page.locator("header")).toContainText("ARYAN SOGANI // PORTFOLIO");
+    await expect(page.locator("header")).not.toContainText("IIIT Pune // Folio");
+    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
+      "content",
+      "Aryan Sogani — Portfolio | Full-Stack Developer & Competitive Programmer"
+    );
+    await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute(
+      "content",
+      "Aryan Sogani — Portfolio"
+    );
+    await expect(page.locator("main")).toBeVisible();
+    await expect(page.locator("footer")).toBeVisible();
+    await expect(page.locator("footer")).toContainText(
+      "Swiss Monograph // Portfolio."
+    );
+    await expect(page.locator("footer")).not.toContainText("Developer HQ");
+    await expect(page.locator("h1")).toHaveCount(1);
+    await expect(page.locator("h1")).toContainText(
+      "Engineering ideas into thoughtful digital products."
+    );
+
+    await expect(
+      page.getByText("HISTORICAL SNAPSHOT — 30 NOVEMBER 2026")
+    ).toBeVisible();
+    await expect(
+      page.getByText("Societal Innovation Collaboration Portal").first()
+    ).toBeVisible();
+    await expect(page.getByText("The Unwritten Atlas")).toHaveCount(0);
+    await expect(page.getByText("UnsaidTalks")).toHaveCount(0);
+    await expect(page.getByText("CodeQuezt")).toHaveCount(0);
+    await expect(page.getByText("haX baby")).toHaveCount(0);
+
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, "desktop-1440-home.png"),
+      fullPage: true,
+    });
+
+    // Verify keyboard focus on skip link
+    await page.keyboard.press("Tab");
+    await expect(
+      page.getByRole("link", { name: "Skip to main content" })
+    ).toBeFocused();
+
+    // Navigate to /projects
+    await page.getByRole("link", { name: "Selected Work" }).first().click();
+    await page.waitForURL("**/projects");
+    await waitForPageReady(page);
+    await expect(page.locator("h1")).toHaveCount(1);
+    await expect(
+      page.getByText("Societal Innovation Collaboration Portal").first()
+    ).toBeVisible();
+    await expect(page.getByText("The Unwritten Atlas")).toHaveCount(0);
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, "desktop-1440-projects.png"),
+      fullPage: true,
+    });
+
+    // Navigate to /projects/societal-innovation-collaboration-portal
+    await page.getByRole("link", { name: /Read Case Study/i }).click();
+    await page.waitForURL(
+      "**/projects/societal-innovation-collaboration-portal"
+    );
+    await waitForPageReady(page);
+    await expect(page.locator("h1")).toContainText(
+      "Societal Innovation Collaboration Portal"
+    );
+    await expect(
+      page.getByText("Team Project · SIH Team Catalyst")
+    ).toBeVisible();
+    await expect(page.getByText("Engineered REST APIs.")).toBeVisible();
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, "desktop-1440-project-detail.png"),
+      fullPage: true,
+    });
+
+    // Navigate to /resume
+    await page.goto("/resume", { waitUntil: "load" });
+    await waitForPageReady(page);
+    await expect(page.locator("h1")).toContainText("Aryan Sogani");
+    const downloadLink = page
+      .getByRole("link", { name: /Download Résumé/i })
+      .first();
+    await expect(downloadLink).toHaveAttribute(
+      "href",
+      "/files/aryan-sogani-resume.pdf"
+    );
+
+    // Verify original PDF endpoint directly
+    const pdfRes = await request.get("/files/aryan-sogani-resume.pdf");
+    expect(pdfRes.status()).toBe(200);
+    expect(pdfRes.headers()["content-type"]).toContain("application/pdf");
+
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, "desktop-1440-resume.png"),
+      fullPage: true,
+    });
+
+    // Assert zero console/page errors across all valid routes BEFORE checking 404 draft route
+    expect(consoleErrors).toEqual([]);
+
+    // Draft project route must return 404
+    const draftResponse = await page.goto(
+      "/projects/the-unwritten-atlas-the-cursed-sea"
+    );
+    expect(draftResponse?.status()).toBe(404);
+  });
+
+  test("Laptop 1280x800 and Tablet 768x1024 render with zero horizontal overflow", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/", { waitUntil: "load" });
+    await waitForPageReady(page);
+    await expect(page.locator("header")).toContainText("ARYAN SOGANI // PORTFOLIO");
+    await expect(page.locator("header")).not.toContainText("IIIT Pune // Folio");
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, "laptop-1280-home.png"),
+      fullPage: false,
+    });
+
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.goto("/", { waitUntil: "load" });
+    await waitForPageReady(page);
+    await expect(page.locator("header")).toContainText("ARYAN SOGANI // PORTFOLIO");
+    await expect(page.locator("header")).not.toContainText("IIIT Pune // Folio");
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, "tablet-768-home.png"),
+      fullPage: false,
+    });
+  });
+
+  test("Mobile 390x844 layout, accessible mobile nav, and reduced-motion pass", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+
+    await page.goto("/", { waitUntil: "load" });
+    await waitForPageReady(page);
+    await expect(page.locator("header")).toContainText("ARYAN SOGANI // PORTFOLIO");
+    await expect(page.locator("header")).not.toContainText("IIIT Pune // Folio");
+    await assertNoHorizontalOverflow(page);
+    await expect(page.locator("main")).toHaveCSS("opacity", "1");
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, "mobile-390-home.png"),
+      fullPage: true,
+    });
+
+    const menuButton = page.getByRole("button", {
+      name: /Open navigation menu/i,
+    });
+    await expect(menuButton).toBeVisible();
+    await menuButton.click();
+    await expect(
+      page.getByRole("navigation", { name: "Mobile navigation" })
+    ).toBeVisible();
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, "mobile-390-nav-open.png"),
+      fullPage: false,
+    });
+
+    await page.keyboard.press("Escape");
+    await expect(
+      page.getByRole("navigation", { name: "Mobile navigation" })
+    ).toHaveCount(0);
+
+    await page.goto("/projects", { waitUntil: "load" });
+    await waitForPageReady(page);
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, "mobile-390-projects.png"),
+      fullPage: true,
+    });
+
+    await page.goto("/projects/societal-innovation-collaboration-portal", {
+      waitUntil: "load",
+    });
+    await waitForPageReady(page);
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, "mobile-390-project-detail.png"),
+      fullPage: true,
+    });
+
+    await page.goto("/resume", { waitUntil: "load" });
+    await waitForPageReady(page);
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, "mobile-390-resume.png"),
+      fullPage: true,
+    });
+  });
+});

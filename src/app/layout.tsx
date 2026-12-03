@@ -1,8 +1,15 @@
 import type { Metadata } from "next";
-import { Instrument_Serif, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import {
+  Instrument_Serif,
+  JetBrains_Mono,
+  Plus_Jakarta_Sans,
+} from "next/font/google";
 import type { ReactNode } from "react";
 import { MotionProvider } from "@/components/providers/MotionProvider";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
+import { MastheadNav } from "@/components/layout/MastheadNav";
+import { SiteFooter } from "@/components/layout/SiteFooter";
+import { PORTFOLIO_DATASET } from "@/content/portfolio";
 import "./globals.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -27,13 +34,29 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL?.trim() || "http://localhost:3000";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: {
-    default: "Developer HQ — Architectural Engineering Portfolio",
-    template: "%s | Developer HQ",
+    default: `${PORTFOLIO_DATASET.profile.fullName} — Portfolio | ${PORTFOLIO_DATASET.profile.headline}`,
+    template: `%s | ${PORTFOLIO_DATASET.profile.fullName}`,
   },
   description:
-    "Developer HQ engineering monograph foundation — Swiss Monograph design system, schema validation, and verified profile registry.",
+    "Portfolio of Aryan Sogani — Electronics & Communication Engineering undergraduate at IIIT Pune, full-stack developer, and competitive programmer.",
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    locale: "en_IN",
+    url: "/",
+    title: `${PORTFOLIO_DATASET.profile.fullName} — Portfolio | ${PORTFOLIO_DATASET.profile.headline}`,
+    description:
+      "Full-stack applications, engineering case studies, hackathon history, and verified technical profiles of Aryan Sogani (IIIT Pune).",
+    siteName: "Aryan Sogani — Portfolio",
+  },
 };
 
 export default function RootLayout({
@@ -44,10 +67,11 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-scroll-behavior="smooth"
       className={`${plusJakarta.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
-      <body>
+      <body className="flex min-h-dvh flex-col bg-canvas text-ink">
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:border focus:border-hairline-strong focus:bg-surface focus:px-4 focus:py-2 focus:font-mono focus:text-xs focus:text-ink"
@@ -55,7 +79,16 @@ export default function RootLayout({
           Skip to main content
         </a>
         <ThemeProvider>
-          <MotionProvider>{children}</MotionProvider>
+          <MotionProvider>
+            <MastheadNav fullName={PORTFOLIO_DATASET.profile.fullName} />
+            <div className="flex-1">{children}</div>
+            <SiteFooter
+              fullName={PORTFOLIO_DATASET.profile.fullName}
+              contactEmail={PORTFOLIO_DATASET.profile.contactEmail}
+              socials={PORTFOLIO_DATASET.profile.socials}
+              resumePath={PORTFOLIO_DATASET.profile.resume.pdfPublicPath}
+            />
+          </MotionProvider>
         </ThemeProvider>
       </body>
     </html>
