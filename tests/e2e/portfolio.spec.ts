@@ -81,6 +81,10 @@ test.describe("Developer HQ Milestone 3 — Browser & Responsive Audit", () => {
     await expect(
       page.getByText("HISTORICAL SNAPSHOT — 30 NOVEMBER 2026")
     ).toBeVisible();
+    await expect(page.getByText("371+", { exact: true }).first()).toBeVisible();
+    await expect(
+      page.getByText("Empty Daily Heatmap — Zero Fabricated Activity")
+    ).toBeVisible();
     await expect(
       page.getByText("Societal Innovation Collaboration Portal").first()
     ).toBeVisible();
@@ -89,17 +93,60 @@ test.describe("Developer HQ Milestone 3 — Browser & Responsive Audit", () => {
     await expect(page.getByText("CodeQuezt")).toHaveCount(0);
     await expect(page.getByText("haX baby")).toHaveCount(0);
 
+    // Verify keyboard focus on skip link before clicking into lower tabs
+    await page.keyboard.press("Tab");
+    await expect(
+      page.getByRole("link", { name: "Skip to main content" })
+    ).toBeFocused();
+
+    // Interactive Heatmap Filter Switching (Desktop)
+    const leetcodeTab = page.getByRole("tab", { name: "LeetCode" });
+    await leetcodeTab.click();
+    await expect(leetcodeTab).toHaveAttribute("aria-selected", "true");
+    const allPlatformsTab = page.getByRole("tab", { name: "All Platforms" });
+    await allPlatformsTab.click();
+    await expect(allPlatformsTab).toHaveAttribute("aria-selected", "true");
+
     await assertNoHorizontalOverflow(page);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(150);
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, "desktop-1440-home.png"),
       fullPage: true,
     });
 
-    // Verify keyboard focus on skip link
-    await page.keyboard.press("Tab");
+    // Navigate to /journey and test SVG schematic interaction
+    await page.getByRole("link", { name: "Journey", exact: true }).first().click();
+    await page.waitForURL("**/journey");
+    await waitForPageReady(page);
+    await expect(page.locator("h1")).toContainText("Engineering Journey Map.");
+    const journeySvg = page.getByRole("region", {
+      name: "Interactive Engineering Journey Map schematic",
+    });
+    await expect(journeySvg).toBeVisible();
+
+    const toggleWarsNode = page.locator('[data-node-id="comp-toggle-wars"]');
+    await toggleWarsNode.focus();
+    await page.keyboard.press("Enter");
+    const inspector = page.getByRole("complementary", {
+      name: /Selected journey node inspector/i,
+    });
+    await expect(inspector).toContainText("Toggle Wars");
+    await expect(page.getByText("The Unwritten Atlas")).toHaveCount(0);
+    await assertNoHorizontalOverflow(page);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(150);
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, "desktop-1440-journey.png"),
+      fullPage: true,
+    });
+
+    // Toggle to Structured List view on desktop
+    await page.getByRole("button", { name: "Structured List" }).click();
     await expect(
-      page.getByRole("link", { name: "Skip to main content" })
-    ).toBeFocused();
+      page.getByRole("button", { name: "Structured List" })
+    ).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "Schematic SVG" }).click();
 
     // Navigate to /projects
     await page.getByRole("link", { name: "Selected Work" }).first().click();
@@ -182,6 +229,10 @@ test.describe("Developer HQ Milestone 3 — Browser & Responsive Audit", () => {
       fullPage: false,
     });
 
+    await page.goto("/journey", { waitUntil: "load" });
+    await waitForPageReady(page);
+    await assertNoHorizontalOverflow(page);
+
     await page.setViewportSize({ width: 768, height: 1024 });
     await page.goto("/", { waitUntil: "load" });
     await waitForPageReady(page);
@@ -192,6 +243,10 @@ test.describe("Developer HQ Milestone 3 — Browser & Responsive Audit", () => {
       path: path.join(SCREENSHOT_DIR, "tablet-768-home.png"),
       fullPage: false,
     });
+
+    await page.goto("/journey", { waitUntil: "load" });
+    await waitForPageReady(page);
+    await assertNoHorizontalOverflow(page);
   });
 
   test("Mobile 390x844 layout, accessible mobile nav, and reduced-motion pass", async ({
@@ -252,6 +307,30 @@ test.describe("Developer HQ Milestone 3 — Browser & Responsive Audit", () => {
     await assertNoHorizontalOverflow(page);
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, "mobile-390-resume.png"),
+      fullPage: true,
+    });
+
+    // Mobile Journey Accessible Structured Explorer fallback
+    await page.goto("/journey", { waitUntil: "load" });
+    await waitForPageReady(page);
+    await expect(
+      page.getByRole("region", {
+        name: "Interactive Engineering Journey Map schematic",
+      })
+    ).toBeHidden();
+    const mobileExplorer = page
+      .getByLabel("Accessible Engineering Journey relationship explorer")
+      .first();
+    await expect(mobileExplorer).toBeVisible();
+    await mobileExplorer.getByText("Smart India Hackathon", { exact: true }).first().click();
+    await expect(
+      page.getByRole("complementary", {
+        name: /Selected journey node inspector/i,
+      })
+    ).toContainText("Smart India Hackathon");
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, "mobile-390-journey.png"),
       fullPage: true,
     });
   });

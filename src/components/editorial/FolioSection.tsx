@@ -38,7 +38,7 @@ export function FolioSection({
             description={description}
           />
         </div>
-        <div className="lg:col-span-9">{children}</div>
+        <div className="min-w-0 lg:col-span-9">{children}</div>
       </div>
     </section>
   );

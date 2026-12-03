@@ -61,10 +61,26 @@ export function SiteFooter({
               </li>
               <li>
                 <Link
+                  href="/#problem-solving"
+                  className="text-ink-secondary transition-colors hover:text-ink"
+                >
+                  Problem Solving
+                </Link>
+              </li>
+              <li>
+                <Link
                   href="/projects"
                   className="text-ink-secondary transition-colors hover:text-ink"
                 >
                   Selected Work
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/journey"
+                  className="text-ink-secondary transition-colors hover:text-ink"
+                >
+                  Journey Map
                 </Link>
               </li>
               <li>

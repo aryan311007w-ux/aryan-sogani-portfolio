@@ -1,20 +1,23 @@
 import Link from "next/link";
 import { FolioSection } from "@/components/editorial/FolioSection";
+import { JourneyPreviewSection } from "@/components/journey/JourneyPreviewSection";
 import { AboutSection } from "@/components/portfolio/AboutSection";
-import { CodingSnapshotLedger } from "@/components/portfolio/CodingSnapshotLedger";
 import { CompetitionsSection } from "@/components/portfolio/CompetitionsSection";
 import { ContactSection } from "@/components/portfolio/ContactSection";
 import { EducationSection } from "@/components/portfolio/EducationSection";
 import { HeroSection } from "@/components/portfolio/HeroSection";
+import { ProblemSolvingShowcase } from "@/components/portfolio/ProblemSolvingShowcase";
 import { ProfileStrip } from "@/components/portfolio/ProfileStrip";
 import { ProjectMonograph } from "@/components/portfolio/ProjectMonograph";
 import { SkillCatalogue } from "@/components/portfolio/SkillCatalogue";
 import { PORTFOLIO_DATASET } from "@/content/portfolio";
+import { buildProductionProblemSolvingData } from "@/lib/activity";
 import {
   getCompletedAchievements,
   getPublicCompetitions,
   getPublicProjects,
 } from "@/lib/content/selectors";
+import { buildPublicJourneyGraph } from "@/lib/journey/buildGraph";
 
 export default function HomePage() {
   const { profile, education, skills, projects, competitions, historicalBaselines } =
@@ -26,6 +29,11 @@ export default function HomePage() {
     competitions,
     PORTFOLIO_DATASET.achievements
   );
+  const problemSolvingData = buildProductionProblemSolvingData(
+    historicalBaselines,
+    profile.socials
+  );
+  const journeyGraph = buildPublicJourneyGraph(PORTFOLIO_DATASET);
 
   const primaryEducation = education[0];
 
@@ -61,8 +69,23 @@ export default function HomePage() {
 
       <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
         <FolioSection
-          id="projects"
+          id="problem-solving"
           folioNumber="01"
+          label="Problem Solving"
+          title="Problem Solving / Coding Activity"
+          headingId="problem-solving-heading"
+          description="Unified multi-platform DSA historical summary dated 30 November 2026 paired with the 365-day activity heatmap architecture."
+        >
+          <ProblemSolvingShowcase
+            baselines={historicalBaselines}
+            socials={profile.socials}
+            initialData={problemSolvingData}
+          />
+        </FolioSection>
+
+        <FolioSection
+          id="projects"
+          folioNumber="02"
           label="Selected Work"
           title="Featured Project"
           headingId="selected-work-heading"
@@ -84,22 +107,19 @@ export default function HomePage() {
         </FolioSection>
 
         <FolioSection
-          id="coding-snapshot"
-          folioNumber="02"
-          label="Algorithmic Ledger"
-          title="Coding Profiles"
-          headingId="coding-profiles-heading"
-          description="Historical competitive programming snapshots dated 30 November 2026 alongside verified developer profiles."
+          id="journey-preview"
+          folioNumber="03"
+          label="Evidence Topology"
+          title="Engineering Journey"
+          headingId="journey-preview-heading"
+          description="Interactive verified graph linking education, technical capabilities, projects, and competitions."
         >
-          <CodingSnapshotLedger
-            baselines={historicalBaselines}
-            socials={profile.socials}
-          />
+          <JourneyPreviewSection graph={journeyGraph} />
         </FolioSection>
 
         <FolioSection
           id="competitions"
-          folioNumber="03"
+          folioNumber="04"
           label="Hackathons & Contests"
           title="Competitions & Recognition"
           headingId="competitions-heading"
@@ -113,7 +133,7 @@ export default function HomePage() {
 
         <FolioSection
           id="skills"
-          folioNumber="04"
+          folioNumber="05"
           label="Capabilities"
           title="Technical Skills"
           headingId="skills-heading"
@@ -124,7 +144,7 @@ export default function HomePage() {
 
         <FolioSection
           id="education"
-          folioNumber="05"
+          folioNumber="06"
           label="Academic Record"
           title="Education"
           headingId="education-heading"
@@ -135,7 +155,7 @@ export default function HomePage() {
 
         <FolioSection
           id="about"
-          folioNumber="06"
+          folioNumber="07"
           label="Profile Narrative"
           title="About"
           headingId="about-heading"
@@ -146,7 +166,7 @@ export default function HomePage() {
 
         <FolioSection
           id="contact"
-          folioNumber="07"
+          folioNumber="08"
           label="Correspondence"
           title="Contact"
           headingId="contact-heading"

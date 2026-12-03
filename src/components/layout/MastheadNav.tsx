@@ -12,6 +12,7 @@ interface MastheadNavProps {
 const NAV_ITEMS = [
   { id: "home", label: "Home", href: "/" },
   { id: "projects", label: "Selected Work", href: "/projects" },
+  { id: "journey", label: "Journey", href: "/journey" },
   { id: "competitions", label: "Competitions", href: "/#competitions" },
   { id: "about", label: "About", href: "/#about" },
   { id: "resume", label: "Résumé", href: "/resume" },
@@ -80,6 +81,9 @@ export function MastheadNav({ fullName }: MastheadNavProps) {
     if (pathname === "/projects" || pathname.startsWith("/projects/")) {
       return itemId === "projects";
     }
+    if (pathname === "/journey") {
+      return itemId === "journey";
+    }
     if (pathname === "/resume") {
       return itemId === "resume";
     }
@@ -122,7 +126,7 @@ export function MastheadNav({ fullName }: MastheadNavProps) {
                 key={item.id}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className={`relative px-3 py-2 text-sm font-medium transition-colors ${
+                className={`relative px-2.5 py-2 text-sm font-medium whitespace-nowrap transition-colors xl:px-3 ${
                   active
                     ? "text-accent"
                     : "text-ink-secondary hover:text-ink"

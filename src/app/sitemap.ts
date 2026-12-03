@@ -28,6 +28,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     ...verifiedProjectRoutes,
     {
+      url: `${baseUrl}/journey`,
+      changeFrequency: "weekly",
+      priority: 0.85,
+    },
+    {
       url: `${baseUrl}/resume`,
       changeFrequency: "monthly",
       priority: 0.8,

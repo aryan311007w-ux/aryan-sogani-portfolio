@@ -188,3 +188,32 @@ Testing of provider contracts and fallback behavior uses the approved stack: Nod
 | **R-06** | **Three.js / R3F bundle bloats mobile JS or fails on headless/low-GPU devices** | Medium | High | Procedural geometry only, `next/dynamic({ ssr: false })`, `prefers-reduced-motion` + WebGL probe + `HeroSvgFallback`. |
 | **R-07** | **Engineering Journey Map SVG becomes unusable on mobile screens or screen readers** | Medium | High | Dual-mode architecture: responsive SVG Schematic on desktop/tablet + semantic interactive Accessible List View as mobile default and manual toggle. |
 | **R-08** | **React 19 peer dependency conflicts with 3D ecosystem libraries** | Low-Med | Medium | Pin `react@~19.3.1` (`<19.4`) from Milestone 1 and defer installing `@react-three/fiber@^9`, `@react-three/drei@^10`, `three`, and `@types/three` until Milestone 5, verifying clean production build prior to implementing the 3D scene. |
+
+---
+
+## 6. Daily Activity Provider Contract & Normalization Rules (Milestone 4 → Milestone 5)
+
+To keep the **Problem Solving / Coding Activity** showcase (`PlatformActivityDay` & `CrossPlatformActivityDay`) honest, deterministic, and ready for Milestone 5 live synchronization without fabricating daily records in Milestone 4:
+
+1. **Timezone Normalization Rule (`Asia/Kolkata`, UTC+05:30):**
+   - All platform timestamps (`submissionCalendar` Unix epochs from LeetCode, `creationTimeSeconds` from Codeforces `user.status`, and GeeksforGeeks solved-problem timestamps) MUST normalize onto calendar date keys (`YYYY-MM-DD`) using fixed `Asia/Kolkata` (`UTC+05:30`, no DST) arithmetic inside `src/lib/activity/dates.ts`.
+   - SSR and Client Components MUST NOT call `Date.now()` or locale-dependent date formatting during hydration.
+2. **Exact Per-Platform Metric Isolation (Zero Cross-Metric Addition):**
+   - **LeetCode (`leetcode-submissions`):** Public GraphQL `matchedUser.userCalendar.submissionCalendar` (`Referer: https://leetcode.com`, zero `LEETCODE_SESSION`/`csrftoken` cookies). Represents submission events per day, NEVER guaranteed unique accepted solves.
+   - **Codeforces (`codeforces-submissions`):** Official REST `/api/user.status` (`creationTimeSeconds`, `verdict`, `problem`) with sequential pagination respecting **one request per >= 2 seconds** rate spacing and response caching in Milestone 5. Represents daily submissions, NEVER unique solved problems.
+   - **GeeksforGeeks (`gfg-solved-timestamps`):** Isolated best-effort JSON adapter (`GFG_ADAPTER_MODE`) for solved-problem timestamps with explicit fallback to verified manual/historical data (`data/manual/geeksforgeeks.json` and `HISTORICAL_STATS`). No official public statistics API exists; never depend on fragile HTML scraping.
+   - **Combined Calendar Semantics (`All Platforms`):** `activePlatformCount` (`0..3`) counts distinct platforms recording `> 0` available activity on that day. It MUST NEVER sum unlike daily submission/solve metrics into one synthetic count.
+3. **Failure, Partial Sync, Aggregate Data States & Counting Rules:**
+   - **Dynamic Total Requirement:** `371+` (`168+` + `100+` + `103+` dated November 30, 2026) is strictly a `historical-fallback` snapshot (`src/content/historical-stats.ts`) and MUST never be hardcoded permanently into UI components. Whenever live Milestone 5 providers supply updated verified totals, the headline aggregate automatically recomputes (`resolveDynamicProblemSolvingSummary`) and supersedes `371+`.
+   - **Five Aggregate Data States:**
+     - `fresh`: All three providers (`leetcode`, `codeforces`, `geeksforgeeks`) return current verified totals; renders live sum + timestamp.
+     - `stale`: All three have counts with at least one retained last-known-good cached value; renders last-known-good total with `STALE` label.
+     - `partial`: One or two providers are `unavailable`; renders the sum across available providers only and explicitly names the unsynchronized platform(s) excluded from the sum.
+     - `historical-fallback`: Used only when live/stale provider totals are unavailable (`371+`, clearly labelled November 30, 2026).
+     - `unavailable`: All three unavailable and no fallback active (`solvedCount: null`, rendered as `"Unavailable"`, NEVER `0`).
+   - **Per-Platform Solve Counting Rules (Totals vs. Daily Calendar Metrics):**
+     - **LeetCode Total:** Accepted problems solved from verified platform statistics (`submitStatsGlobal`), distinct from `submissionCalendar` daily submission counts.
+     - **Codeforces Total:** Distinct problems with accepted (`OK`) verdict submissions from `user.status`, never total submission count.
+     - **GeeksforGeeks Total:** Verified solved-problem count from GFG statistics / verified manual snapshot.
+   - **Caching & Scheduled Revalidation:** Do not fetch external platform APIs uncached on every page visit. Use Next.js Data Cache (`stats:leetcode` 6h, `stats:codeforces` 2h with `>= 2s` spacing, `stats:geeksforgeeks` 6h) paired with scheduled revalidation (`/api/revalidate` / cron) and retained snapshot fallback.
+   - Aggregate totals MUST always be labelled **`"Platform-reported solves"`** (never `"unique questions solved"`), because the same problem may exist across platforms without cross-platform deduplication.

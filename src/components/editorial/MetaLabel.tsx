@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 interface MetaLabelProps {
   children: ReactNode;
-  tone?: "default" | "accent" | "baseline" | "live" | "manual";
+  tone?: "default" | "accent" | "baseline" | "live" | "manual" | "cached";
   bordered?: boolean;
   className?: string;
 }
@@ -13,6 +13,7 @@ const TONE_CLASSES: Record<NonNullable<MetaLabelProps["tone"]>, string> = {
   baseline: "text-status-baseline border-status-baseline/45 bg-surface",
   live: "text-status-live border-status-live/45 bg-surface",
   manual: "text-status-manual border-status-manual/45 bg-surface",
+  cached: "text-status-cached border-status-cached/45 bg-surface",
 };
 
 export function MetaLabel({
@@ -31,7 +32,9 @@ export function MetaLabel({
             ? "text-status-manual"
             : tone === "live"
               ? "text-status-live"
-              : "text-ink-muted";
+              : tone === "cached"
+                ? "text-status-cached"
+                : "text-ink-muted";
 
     return (
       <span
