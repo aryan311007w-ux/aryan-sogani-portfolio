@@ -1,0 +1,179 @@
+# Statistics Provider Integration Plan & Risk Register
+
+**Scope:** Architecture for live, cached, historical-baseline, and fallback coding-platform integrations across **GitHub**, **Codeforces**, **LeetCode**, and **GeeksforGeeks**, adhering strictly to zero-secret browser hygiene and zero-fabrication integrity rules.
+
+### Configured Target Profiles (Verified)
+| Platform | Username / Handle | Canonical Profile URL | Integration Mode |
+| :--- | :--- | :--- | :--- |
+| **GitHub** | `aryan311007w-ux` | `https://github.com/aryan311007w-ux` | Public REST API (+ optional server `GITHUB_TOKEN` GraphQL upgrade) |
+| **LeetCode** | `whitegalaxy4746` | `https://leetcode.com/u/whitegalaxy4746/` | Unauthenticated Public GraphQL + Snapshot Fallback |
+| **Codeforces** | `aryan311007w` | `https://codeforces.com/profile/aryan311007w` | Official Public REST API (`350ms` throttled) + Snapshot Fallback |
+| **GeeksforGeeks** | `aryan31d2xk` | `https://www.geeksforgeeks.org/profile/aryan31d2xk` | Verified Manual Snapshot (Baseline) + Optional Guarded Adapter |
+| **LinkedIn** *(Social Link)* | `aryan-jain-361a5b380` | `https://www.linkedin.com/in/aryan-jain-361a5b380/` | Static Profile & JSON-LD `sameAs` Link (No scraping) |
+
+---
+
+## 1. Unified Provider Contract (`src/lib/providers/types.ts`)
+
+Every platform module implements a shared `StatsProvider<T>` contract returning a normalized `ProviderEnvelope<T>`:
+
+```ts
+export type ProviderId = "github" | "leetcode" | "codeforces" | "geeksforgeeks";
+
+export type DataFreshnessStatus =
+  | "live"                // Freshly fetched within TTL and Zod-validated
+  | "cached"              // Served from retained last-known-good cache/snapshot after upstream error or rate-limit
+  | "manual"              // Owner-verified manual fallback record (primary path for GFG)
+  | "historical-baseline" // Preserved historical snapshot from owner's verified brief
+  | "unavailable";        // Upstream failed AND no validated cached/manual snapshot exists yet
+
+export interface ProviderEnvelope<T> {
+  provider: ProviderId;
+  status: DataFreshnessStatus;
+  syncedAt: string | null;       // ISO-8601 UTC timestamp of data validity
+  nextRefreshAt: string | null;  // Expected TTL expiry timestamp
+  profileUrl: string;
+  sourceLabel: string;           // e.g., "GitHub REST API v3", "Official Codeforces API"
+  coverageNote: string;          // Explicit scope disclosure (e.g., "Recent 90-day public events")
+  data: T | null;
+  diagnostics?: {
+    degraded: boolean;
+    reason?: string;             // Sanitized server error class (never leaks URLs/tokens)
+  };
+}
+
+export interface StatsProvider<T> {
+  readonly id: ProviderId;
+  fetchLatest(): Promise<ProviderEnvelope<T>>;
+}
+```
+
+### Mandatory UI Rendering Rule
+Every telemetry panel consuming `ProviderEnvelope<T>` MUST render:
+1. A visible **Provenance Badge** (`LIVE`, `CACHED SNAPSHOT`, `VERIFIED MANUAL`, `HISTORICAL BASELINE`, or `UNAVAILABLE`).
+2. Human-readable **Sync Timestamp** (`Last synced: YYYY-MM-DD HH:mm UTC`) plus `coverageNote`.
+3. Direct external link to the public profile so visitors can independently verify metrics.
+
+---
+
+## 2. Multi-Tier Caching & Last-Known-Good Retention
+
+Because Vercel serverless functions are ephemeral and CDN edges may evict cold entries, relying solely on in-memory variables is unsafe. The `resilientFetchWithSnapshot()` helper orchestrates three tiers:
+
+```text
+Request ─▶ [Tier 1: Next.js Data Cache ('use cache' / revalidate)]
+               │ (stale or miss)
+               ▼
+           Upstream Fetch (AbortController timeout + ETag If-None-Match)
+               ├─▶ 200 OK + Zod valid ──▶ Write Tier 1 + Tier 2 (Optional Upstash Redis) ─▶ Return ("live")
+               ├─▶ 304 Not Modified   ──▶ Refresh TTL on Tier 2 payload                   ─▶ Return ("live")
+               └─▶ Error / 429 / Timeout / Zod Invalid
+                       │
+                       ▼
+           [Tier 2: Persistent Store (@upstash/redis, if configured)]
+                       ├─▶ Hit ──▶ Return last-known-good ("cached", degraded: true)
+                       └─▶ Miss
+                               │
+                               ▼
+           [Tier 3: Repo Snapshot / Manual JSON (data/snapshots/* or data/manual/*)]
+                               ├─▶ Valid file ──▶ Return ("cached" or "manual")
+                               └─▶ Absent     ──▶ Return ("unavailable", data: null)
+```
+
+*Note on Persistence SDK:* `@vercel/kv` has reached End-of-Life. If persistent cross-region caching is provisioned on Vercel Marketplace, use `@upstash/redis` via server-only `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`. When Redis env vars are unset, Tier 1 + Tier 3 still operate safely without external dependencies.
+
+### Scheduled Snapshot Refresh (Optional Enhancement)
+A lightweight GitHub Actions cron workflow (`.github/workflows/sync-snapshots.yml`, running every 24h) can optionally run a server-side script to refresh `data/snapshots/*.snapshot.json` (except manual GFG unless configured) and trigger `POST /api/revalidate`, guaranteeing committed backups never grow months out of date.
+
+---
+
+## 3. Platform-by-Platform Technical Specifications
+
+### 3.1 GitHub (`src/lib/providers/github.ts`)
+* **Primary Interface:** Official GitHub REST API (`https://api.github.com`, `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28`) targeting handle `aryan311007w-ux`.
+* **Endpoints Used:**
+  1. `GET /users/{username}` — profile stats (`public_repos`, `followers`, `following`, `created_at`).
+  2. `GET /users/{username}/repos?type=owner&sort=pushed&per_page=100` — owned repositories (filtered excluding forks optionally, aggregated by stars, forks, top languages, and pinned/featured alignment).
+  3. `GET /users/{username}/events/public?per_page=100` — recent public commits/PRs/issues timeline.
+* **Rate Limits & ETag Strategy:**
+  * Unauthenticated limit: **60 requests / hour / IP**.
+  * **ETag Conditional Requests:** Persist each endpoint's `ETag` header alongside cached JSON; send `If-None-Match`. GitHub returns `304 Not Modified` when unchanged, which **does not consume rate-limit quota**.
+  * Optional Server Token: Reading `process.env.GITHUB_TOKEN` (strictly server-only, read-only public scope) raises rate limits to **5,000 req/hr** AND optionally enables `POST https://api.github.com/graphql` (`user.contributionsCollection`) for a full 365-day contribution heatmap.
+* **Honesty Constraint (Critical):**
+  * GitHub's unauthenticated REST `/events/public` endpoint strictly caps history at the **most recent 300 events or 90 days**.
+  * If `GITHUB_TOKEN` is NOT configured, the UI MUST render a **90-Day Public Event Cadence** visualization and explicitly state `"Source: GitHub Public REST API (last 90 days / 300 events)"` rather than impersonating a full-year GraphQL contribution graph.
+* **Cache TTL:** `3600s` (1 hour), `4.5s` per-request timeout.
+
+---
+
+### 3.2 Codeforces (`src/lib/providers/codeforces.ts`)
+* **Primary Interface:** Official Codeforces Public REST API (`https://codeforces.com/api/`) targeting handle `aryan311007w`. Anonymous GET requests; no API key needed for public user data.
+* **Endpoints Used:**
+  1. `GET /user.info?handles={handle}` -> `rating`, `maxRating`, `rank`, `maxRank`, `contribution`.
+  2. `GET /user.rating?handle={handle}` -> complete contest rating change array (`contestId`, `contestName`, `rank`, `oldRating`, `newRating`, `ratingUpdateTimeSeconds`).
+  3. `GET /user.status?handle={handle}&from=1&count=200` -> recent submissions for verdict distribution (`OK`, `WRONG_ANSWER`, `TIME_LIMIT_EXCEEDED`, etc.), languages, and unique solved problem count within sample (or full history cached infrequently).
+* **Rate Limits & Throttling:**
+  * Codeforces enforces **max 5 requests per second** globally per IP and returns `{ "status": "FAILED", "comment": "Call limit exceeded" }` or temporary blocks on bursts.
+  * **Implementation Rule:** Execute the 3 endpoint calls **sequentially with a 350ms throttle delay** inside a server-side coalesced fetch lock (never unthrottled `Promise.all`) so concurrent page requests share one in-flight promise.
+* **Validation:** Assert HTTP `200`, JSON `status === "OK"`, and Zod shape validation before overwriting cached snapshot.
+* **Cache TTL:** `7200s` (2 hours; contest ratings update infrequently), `5s` request timeout.
+
+---
+
+### 3.3 LeetCode (`src/lib/providers/leetcode.ts`)
+* **Interface Status:** **Unofficial** public GraphQL endpoint (`POST https://leetcode.com/graphql`) targeting handle `whitegalaxy4746` (`https://leetcode.com/u/whitegalaxy4746/`). Subject to undocumented schema edits and Cloudflare bot defenses.
+* **Security Constraint:** **NEVER** require, accept, or store `LEETCODE_SESSION`, `csrftoken`, or account login credentials. Query strictly public profile fields.
+* **Isolated GraphQL Operations:**
+  1. `matchedUser(username)`: `username`, `profile { ranking, reputation, starRating }`, `submitStatsGlobal { acSubmissionNum { difficulty, count, submissions } }`, `userCalendar(year)` (`activeYears`, `streak`, `totalActiveDays`, `submissionCalendar`), `recentAcSubmissionList(limit: 15)`.
+  2. `userContestRanking(username)`: `attendedContestsCount`, `rating`, `globalRanking`, `totalParticipants`, `topPercentage`.
+* **Resilience & Anti-Fragility Rules:**
+  * Isolate query strings and response mappers completely inside `src/lib/providers/leetcode.ts`.
+  * Set `Content-Type: application/json`, `Referer: https://leetcode.com`, and standard `User-Agent` header; wrap in `4.5s` `AbortController`.
+  * Handle partial nulls gracefully (e.g., `userContestRanking` returns `null` if user has never joined a rated contest).
+  * On Cloudflare challenge (`403`, HTML response instead of JSON, or `429`), short-circuit immediately to retained snapshot (`status: "cached"`) and set a temporary circuit-breaker cooldown (`30 minutes`) to avoid hammering upstream.
+* **Cache TTL:** `21600s` (6 hours).
+
+---
+
+### 3.4 GeeksforGeeks (`src/lib/providers/geeksforgeeks.ts`)
+* **Target Profile:** `https://www.geeksforgeeks.org/profile/aryan31d2xk` (Handle: `aryan31d2xk`).
+* **Interface Status:** **No official public REST API exists.** Community wrappers (hosted on Render/Vercel) and raw HTML scrapers break frequently due to GFG DOM changes, internal XHR shifts, Cloudflare/anti-bot challenges, and Terms of Service restrictions.
+* **Architecture Decision:** Treat **Verified Manual Snapshot** (`data/manual/geeksforgeeks.json`)—seeded with any verified historical statistics preserved from the owner's content brief—as the **guaranteed baseline**, with an optional disabled-by-default adapter interface.
+* **Execution Strategy:**
+  1. **Default Mode (`GFG_ADAPTER_MODE="manual"`):** Reads and Zod-validates `data/manual/geeksforgeeks.json`. Returns `status: "manual"`, displaying exact owner-verified metrics (or `"Not disclosed"` for `null` fields), the exact `verifiedAt` date, and a direct link to `https://www.geeksforgeeks.org/profile/aryan31d2xk`.
+  2. **Optional Adapter Mode (`GFG_ADAPTER_MODE="endpoint"` + server-only `GFG_ENDPOINT_URL`):** Attempts a `3.5s` fetch against an owner-controlled microservice endpoint, validates via Zod, and falls back instantly to `data/manual/geeksforgeeks.json` on any error, timeout, or malformed payload.
+* **Zero Fabrication Rule:** Never hardcode default numbers in TypeScript components. If `data/manual/geeksforgeeks.json` is not yet populated by the owner, show a clean `"Manual profile link — awaiting owner verification"` state linking to `https://www.geeksforgeeks.org/profile/aryan31d2xk`.
+
+---
+
+## 4. Environment Variable & Secrets Boundary
+
+| Variable | Exposure | Required? | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GITHUB_TOKEN` | Server-only | Optional | Raises GitHub REST limit (60 -> 5,000/hr) and enables GraphQL 365-day contribution calendar. |
+| `UPSTASH_REDIS_REST_URL` | Server-only | Optional | Persistent serverless fallback cache across cold starts. |
+| `UPSTASH_REDIS_REST_TOKEN` | Server-only | Optional | Auth token for Upstash Redis. |
+| `REVALIDATION_SECRET` | Server-only | Optional | Authorizes `POST /api/revalidate` cache purge requests. |
+| `GFG_ADAPTER_MODE` | Server-only | Optional (default `manual`) | Selects `manual` vs `endpoint` adapter for GeeksforGeeks. |
+| `GFG_ENDPOINT_URL` | Server-only | Optional | Private/controlled endpoint URL if live GFG adapter is enabled. |
+| `NEXT_PUBLIC_SITE_URL` | Public safe | Recommended | Canonical base URL for SEO metadata, `sitemap.xml`, and OG URLs. |
+
+**Forbidden Patterns:**
+- `NEXT_PUBLIC_GITHUB_TOKEN` or any secret prefixed with `NEXT_PUBLIC_`.
+- Direct browser `fetch('https://leetcode.com/graphql')` (triggers CORS blocks and exposes client behavior).
+- Committing `.env.local` or credential files (`.gitignore` must exclude `.env*` except `.env.example`).
+
+---
+
+## 5. Technical Risk & Fallback Register
+
+| Risk ID | Risk Description | Likelihood | Severity | Mitigation & Fallback |
+| :--- | :--- | :--- | :--- | :--- |
+| **R-01** | **LeetCode GraphQL changes schema or blocks Vercel datacenter IPs with Cloudflare 403** | High | Medium | Isolated mapper + Zod validation + 30-min circuit breaker + Tier 2/3 retained snapshot (`status: "cached"`). |
+| **R-02** | **GitHub unauthenticated 60 req/hr limit hit on shared Vercel egress IP** | High | Medium | `If-None-Match` ETag (`304` free), 1h+ Next.js cache, in-flight request deduplication, optional server `GITHUB_TOKEN`, snapshot fallback. |
+| **R-03** | **Codeforces `"Call limit exceeded"` or temporary maintenance downtime** | Medium | Medium | Sequential `350ms`-throttled requests, 2h cache, stale-if-error snapshot retention. |
+| **R-04** | **GeeksforGeeks scraping/third-party wrapper breaks or blocks requests** | Very High | Low (mitigated) | Default to `verified-manual` JSON ledger with honest `Verified on <date>` badge + direct profile link. |
+| **R-05** | **Serverless cold start loses in-memory fallback when upstream API is down** | Medium | Medium | Tier 3 repo-committed JSON snapshots (`data/snapshots/*.snapshot.json`) + optional Upstash Redis Tier 2. |
+| **R-06** | **Three.js / R3F bundle bloats mobile JS or fails on headless/low-GPU devices** | Medium | High | Procedural geometry only, `next/dynamic({ ssr: false })`, `prefers-reduced-motion` + WebGL probe + `HeroSvgFallback`. |
+| **R-07** | **Engineering Journey Map SVG becomes unusable on mobile screens or screen readers** | Medium | High | Dual-mode architecture: responsive SVG Schematic on desktop/tablet + semantic interactive Accessible List View as mobile default and manual toggle. |
+| **R-08** | **React 19 peer dependency conflicts with 3D ecosystem libraries** | Low-Med | Medium | Pin `@react-three/fiber@^9` and `@react-three/drei@^10` verified for React 19; verify clean install and production build in Milestone 1 before building scene. |
