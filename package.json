@@ -10,13 +10,19 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "validate:content": "tsx scripts/validate-content.ts",
-    "test": "tsx --import ./tests/setup-dom.mjs --test \"src/**/*.test.ts\" \"src/**/*.test.tsx\""
+    "smoke:apis": "tsx --conditions=react-server scripts/smoke-apis.ts",
+    "test:unit": "tsx --conditions=react-server --test \"src/lib/**/*.test.ts\"",
+    "test:ui": "tsx --import ./tests/setup-dom.mjs --test \"src/**/*.test.tsx\"",
+    "test": "npm run test:unit && npm run test:ui"
   },
   "dependencies": {
+    "@react-three/fiber": "^9.8.2",
     "motion": "^14.14.0",
     "next": "^16.5.0",
     "react": "~19.3.1",
     "react-dom": "~19.3.1",
+    "server-only": "^0.0.1",
+    "three": "^0.187.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -27,6 +33,7 @@
     "@types/node": "^24.0.0",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.0",
     "jsdom": "^31.0.1",

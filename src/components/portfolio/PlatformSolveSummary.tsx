@@ -90,6 +90,31 @@ export function PlatformSolveSummary({
                 </div>
               ) : null}
 
+              {platform.difficultyBreakdown ? (
+                <div className="mt-2.5 flex flex-wrap gap-2 border-t border-hairline/70 pt-2.5 tabular-telemetry text-[11px] text-ink-secondary">
+                  {typeof platform.difficultyBreakdown.basic === "number" ? (
+                    <span className="border border-hairline bg-canvas/60 px-2 py-0.5">
+                      Basic {platform.difficultyBreakdown.basic}
+                    </span>
+                  ) : null}
+                  {typeof platform.difficultyBreakdown.easy === "number" ? (
+                    <span className="border border-hairline bg-canvas/60 px-2 py-0.5">
+                      Easy {platform.difficultyBreakdown.easy}
+                    </span>
+                  ) : null}
+                  {typeof platform.difficultyBreakdown.medium === "number" ? (
+                    <span className="border border-hairline bg-canvas/60 px-2 py-0.5">
+                      Med {platform.difficultyBreakdown.medium}
+                    </span>
+                  ) : null}
+                  {typeof platform.difficultyBreakdown.hard === "number" ? (
+                    <span className="border border-hairline bg-canvas/60 px-2 py-0.5">
+                      Hard {platform.difficultyBreakdown.hard}
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
+
               <dl className="mt-3.5 space-y-2 border-t border-hairline/70 pt-3 text-[11px]">
                 <div>
                   <dt className="tabular-telemetry tracking-wider text-ink-muted uppercase">
@@ -99,6 +124,26 @@ export function PlatformSolveSummary({
                     {platform.countingRule}
                   </dd>
                 </div>
+                {platform.statsExtra?.contestsAttended ? (
+                  <div className="flex items-baseline justify-between gap-2">
+                    <dt className="tabular-telemetry tracking-wider text-ink-muted uppercase">
+                      Rated Contests
+                    </dt>
+                    <dd className="tabular-telemetry text-ink-secondary">
+                      {platform.statsExtra.contestsAttended}
+                    </dd>
+                  </div>
+                ) : null}
+                {platform.historyCompleteness ? (
+                  <div className="flex items-baseline justify-between gap-2">
+                    <dt className="tabular-telemetry tracking-wider text-ink-muted uppercase">
+                      History Scope
+                    </dt>
+                    <dd className="tabular-telemetry text-ink-secondary uppercase">
+                      {platform.historyCompleteness}
+                    </dd>
+                  </div>
+                ) : null}
                 <div className="flex items-baseline justify-between gap-2">
                   <dt className="tabular-telemetry tracking-wider text-ink-muted uppercase">
                     Cache / Sync

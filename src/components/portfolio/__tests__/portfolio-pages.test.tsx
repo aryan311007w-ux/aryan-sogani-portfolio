@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import HomePage from "@/app/page";
+import { HomePageContent } from "@/components/portfolio/HomePageContent";
 import ProjectsPage from "@/app/projects/page";
 import ProjectDetailPage from "@/app/projects/[slug]/page";
 import ResumePage from "@/app/resume/page";
 import { MastheadNav } from "@/components/layout/MastheadNav";
 import { MotionProvider } from "@/components/providers/MotionProvider";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
+import { PORTFOLIO_DATASET } from "@/content/portfolio";
+import { buildProductionProblemSolvingData } from "@/lib/activity";
 
 afterEach(() => {
   cleanup();
@@ -68,7 +70,18 @@ describe("MastheadNav & Theme polarity", () => {
 
 describe("HomePage (/ route)", () => {
   it("renders identity, profile strip, SIH project, historical snapshots, and excludes drafts/pending", () => {
-    const { container } = render(wrap(<HomePage />));
+    const problemSolvingData = buildProductionProblemSolvingData(
+      PORTFOLIO_DATASET.historicalBaselines,
+      PORTFOLIO_DATASET.profile.socials
+    );
+    const { container } = render(
+      wrap(
+        <HomePageContent
+          dataset={PORTFOLIO_DATASET}
+          problemSolvingData={problemSolvingData}
+        />
+      )
+    );
 
     const h1 = screen.getByRole("heading", { level: 1 });
     assert.match(

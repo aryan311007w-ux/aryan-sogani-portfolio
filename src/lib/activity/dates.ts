@@ -153,6 +153,48 @@ export function formatKolkataDateTimeLabel(isoTimestamp: string): string {
   return `${day} ${month} ${year}, ${hours}:${minutes} IST`;
 }
 
+/**
+ * Parses GeeksforGeeks practiceapi submission timestamps (observed as "YYYY-MM-DD HH:mm:ss"
+ * or ISO timestamps) and returns an Asia/Kolkata calendar date key, or null if malformed.
+ */
+export function parseGfgSubtimeToKolkataDateKey(
+  rawSubtime: string
+): string | null {
+  const trimmed = rawSubtime.trim();
+  if (!trimmed) return null;
+
+  if (/(?:Z|[+-]\d{2}:\d{2})$/.test(trimmed)) {
+    try {
+      return isoTimestampToKolkataDateKey(trimmed);
+    } catch {
+      return null;
+    }
+  }
+
+  const spaceMatch = /^(\d{4}-\d{2}-\d{2})[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.exec(
+    trimmed
+  );
+  if (spaceMatch && spaceMatch[1] && isValidIsoDateKey(spaceMatch[1])) {
+    return spaceMatch[1];
+  }
+
+  if (isValidIsoDateKey(trimmed)) {
+    return trimmed;
+  }
+
+  return null;
+}
+
+export function getCurrentKolkataDateAndYear(
+  now: Date = new Date()
+): { dateKey: string; year: number } {
+  const shifted = new Date(now.getTime() + IST_OFFSET_MS);
+  return {
+    dateKey: formatUtcDateKey(shifted),
+    year: shifted.getUTCFullYear(),
+  };
+}
+
 export interface CalendarSlot {
   date: string;
   humanLabel: string;

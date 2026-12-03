@@ -3,8 +3,8 @@ import { EditorialHeading } from "@/components/editorial/EditorialHeading";
 import { MetaLabel } from "@/components/editorial/MetaLabel";
 import { ResumeDownload } from "@/components/editorial/ResumeDownload";
 import { SocialLink } from "@/components/editorial/SocialLink";
+import { HeroSpecimenLoader } from "@/components/three/HeroSpecimenLoader";
 import type { Profile } from "@/lib/schemas";
-import { HeroSchematicMotif } from "./HeroSchematicMotif";
 
 interface HeroSectionProps {
   profile: Profile;
@@ -89,7 +89,7 @@ export function HeroSection({ profile }: HeroSectionProps) {
         </div>
 
         <div className="lg:col-span-5">
-          <HeroSchematicMotif />
+          <HeroSpecimenLoader />
         </div>
       </div>
     </section>

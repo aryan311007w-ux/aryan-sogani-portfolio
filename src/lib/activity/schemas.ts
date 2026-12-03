@@ -201,6 +201,29 @@ export const NormalizedPlatformStatsRecordSchema = z
         numericValue: z.number().nonnegative(),
       })
       .optional(),
+    difficultyBreakdown: z
+      .object({
+        basic: z.number().int().nonnegative().nullable().optional(),
+        easy: z.number().int().nonnegative().nullable().optional(),
+        medium: z.number().int().nonnegative().nullable().optional(),
+        hard: z.number().int().nonnegative().nullable().optional(),
+      })
+      .optional(),
+    historyCompleteness: z
+      .enum(["complete", "partial", "snapshot-fallback"])
+      .optional(),
+    statsExtra: z
+      .object({
+        rating: z.number().int().nullable().optional(),
+        maxRating: z.number().int().nullable().optional(),
+        rank: z.string().nullable().optional(),
+        maxRank: z.string().nullable().optional(),
+        contestsAttended: z.number().int().nonnegative().nullable().optional(),
+        totalActiveDays: z.number().int().nonnegative().nullable().optional(),
+        streak: z.number().int().nonnegative().nullable().optional(),
+        codingScore: z.number().int().nonnegative().nullable().optional(),
+      })
+      .optional(),
   })
   .superRefine((record, ctx) => {
     const expectedMetric = PLATFORM_METRIC_CONFIG[record.platform].metricKind;

@@ -13,13 +13,16 @@ import type {
   HistoricalPlatformBaseline,
   SocialLink as SocialLinkType,
 } from "@/lib/schemas";
+import type { GitHubStatsEnvelope } from "@/lib/stats/normalizers/github";
 import { CodingActivityHeatmap } from "./CodingActivityHeatmap";
+import { GitHubStatsSection } from "./GitHubStatsSection";
 import { PlatformSolveSummary } from "./PlatformSolveSummary";
 
 interface ProblemSolvingShowcaseProps {
   baselines: readonly HistoricalPlatformBaseline[];
   socials: readonly SocialLinkType[];
   initialData?: ProblemSolvingShowcaseData;
+  githubStats?: GitHubStatsEnvelope | null;
 }
 
 function getAggregateBadge(summary: ProblemSolvingShowcaseData["summary"]): {
@@ -72,6 +75,7 @@ export function ProblemSolvingShowcase({
   baselines,
   socials,
   initialData,
+  githubStats,
 }: ProblemSolvingShowcaseProps) {
   const showcaseData =
     initialData ?? buildProductionProblemSolvingData(baselines, socials);
@@ -242,35 +246,30 @@ export function ProblemSolvingShowcase({
           anchorDate={showcaseData.anchorDate}
         />
 
-        {/* Additional Verified Engineering Profiles (GitHub & LinkedIn) */}
-        {githubProfile || linkedinProfile ? (
+        {/* GitHub Public Profile & Repositories (separated from DSA totals) */}
+        <GitHubStatsSection
+          github={githubStats}
+          fallbackProfile={githubProfile}
+        />
+
+        {/* Professional Network Link (LinkedIn) */}
+        {linkedinProfile ? (
           <div className="flex flex-col justify-between gap-4 border border-hairline bg-surface px-5 py-4 sm:flex-row sm:items-center">
             <div className="space-y-1">
               <p className="tabular-telemetry text-[11px] tracking-widest text-ink-muted uppercase">
-                Verified Code &amp; Network Profiles
+                Professional Network
               </p>
               <p className="text-xs text-ink-secondary">
-                GitHub repository telemetry connects alongside live DSA feeds in
-                Milestone 5; direct public links are verified below.
+                Verified LinkedIn profile link.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              {githubProfile ? (
-                <SocialLink
-                  href={githubProfile.url}
-                  label="GitHub"
-                  handle={githubProfile.handle}
-                  variant="pill"
-                />
-              ) : null}
-              {linkedinProfile ? (
-                <SocialLink
-                  href={linkedinProfile.url}
-                  label="LinkedIn"
-                  handle={linkedinProfile.handle}
-                  variant="pill"
-                />
-              ) : null}
+              <SocialLink
+                href={linkedinProfile.url}
+                label="LinkedIn"
+                handle={linkedinProfile.handle}
+                variant="pill"
+              />
             </div>
           </div>
         ) : null}

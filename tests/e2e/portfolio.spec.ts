@@ -78,20 +78,25 @@ test.describe("Developer HQ Milestone 3 — Browser & Responsive Audit", () => {
       "Engineering ideas into thoughtful digital products."
     );
 
-    await expect(
-      page.getByText("HISTORICAL SNAPSHOT — 30 NOVEMBER 2026")
-    ).toBeVisible();
-    await expect(page.getByText("371+", { exact: true }).first()).toBeVisible();
-    await expect(
-      page.getByText("Empty Daily Heatmap — Zero Fabricated Activity")
-    ).toBeVisible();
+    const aggregateEl = page.getByTestId("aggregate-solves-value");
+    await expect(aggregateEl).toBeVisible();
+    await expect(aggregateEl).toHaveText(/^(?:\d+\+?|Unavailable)$/);
+    await expect(page.getByText("Platform-reported solves").first()).toBeVisible();
+    await expect(page.getByTestId("github-stats-section")).toBeVisible();
     await expect(
       page.getByText("Societal Innovation Collaboration Portal").first()
     ).toBeVisible();
     await expect(page.getByText("The Unwritten Atlas")).toHaveCount(0);
+    await expect(page.getByText("the-unwritten-atlas")).toHaveCount(0);
     await expect(page.getByText("UnsaidTalks")).toHaveCount(0);
     await expect(page.getByText("CodeQuezt")).toHaveCount(0);
     await expect(page.getByText("haX baby")).toHaveCount(0);
+
+    // Desktop Hero 3D Specimen mounts asynchronously after initial SVG SSR paint
+    await expect(page.getByTestId("hero-specimen-3d")).toBeVisible({
+      timeout: 12000,
+    });
+    await page.waitForTimeout(350);
 
     // Verify keyboard focus on skip link before clicking into lower tabs
     await page.keyboard.press("Tab");
@@ -109,7 +114,11 @@ test.describe("Developer HQ Milestone 3 — Browser & Responsive Audit", () => {
 
     await assertNoHorizontalOverflow(page);
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.waitForTimeout(150);
+    await page.waitForTimeout(200);
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, "desktop-1440-hero-3d.png"),
+      fullPage: false,
+    });
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, "desktop-1440-home.png"),
       fullPage: true,
@@ -223,6 +232,11 @@ test.describe("Developer HQ Milestone 3 — Browser & Responsive Audit", () => {
     await waitForPageReady(page);
     await expect(page.locator("header")).toContainText("ARYAN SOGANI // PORTFOLIO");
     await expect(page.locator("header")).not.toContainText("IIIT Pune // Folio");
+    await expect(
+      page
+        .getByTestId("hero-specimen-3d")
+        .or(page.getByTestId("hero-specimen-fallback"))
+    ).toBeVisible();
     await assertNoHorizontalOverflow(page);
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, "laptop-1280-home.png"),
@@ -238,6 +252,11 @@ test.describe("Developer HQ Milestone 3 — Browser & Responsive Audit", () => {
     await waitForPageReady(page);
     await expect(page.locator("header")).toContainText("ARYAN SOGANI // PORTFOLIO");
     await expect(page.locator("header")).not.toContainText("IIIT Pune // Folio");
+    await expect(
+      page
+        .getByTestId("hero-specimen-3d")
+        .or(page.getByTestId("hero-specimen-fallback"))
+    ).toBeVisible();
     await assertNoHorizontalOverflow(page);
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, "tablet-768-home.png"),
@@ -259,6 +278,8 @@ test.describe("Developer HQ Milestone 3 — Browser & Responsive Audit", () => {
     await waitForPageReady(page);
     await expect(page.locator("header")).toContainText("ARYAN SOGANI // PORTFOLIO");
     await expect(page.locator("header")).not.toContainText("IIIT Pune // Folio");
+    await expect(page.getByTestId("hero-specimen-fallback")).toBeVisible();
+    await expect(page.getByTestId("hero-specimen-3d")).toHaveCount(0);
     await assertNoHorizontalOverflow(page);
     await expect(page.locator("main")).toHaveCSS("opacity", "1");
     await page.screenshot({
@@ -333,5 +354,30 @@ test.describe("Developer HQ Milestone 3 — Browser & Responsive Audit", () => {
       path: path.join(SCREENSHOT_DIR, "mobile-390-journey.png"),
       fullPage: true,
     });
+  });
+
+  test("Desktop Hero renders static SVG fallback gracefully when WebGL is disabled", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+    });
+    await context.addInitScript(() => {
+      HTMLCanvasElement.prototype.getContext = (() =>
+        null) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+    });
+    const page = await context.newPage();
+    await page.goto("/", { waitUntil: "load" });
+    await waitForPageReady(page);
+
+    const fallback = page.getByTestId("hero-specimen-fallback");
+    await expect(fallback).toBeVisible();
+    await expect(fallback).toHaveAttribute("data-fallback-reason", "no-webgl");
+    await expect(page.getByTestId("hero-specimen-3d")).toHaveCount(0);
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, "desktop-1440-nowebgl.png"),
+      fullPage: false,
+    });
+    await context.close();
   });
 });

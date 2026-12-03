@@ -217,3 +217,18 @@ To keep the **Problem Solving / Coding Activity** showcase (`PlatformActivityDay
      - **GeeksforGeeks Total:** Verified solved-problem count from GFG statistics / verified manual snapshot.
    - **Caching & Scheduled Revalidation:** Do not fetch external platform APIs uncached on every page visit. Use Next.js Data Cache (`stats:leetcode` 6h, `stats:codeforces` 2h with `>= 2s` spacing, `stats:geeksforgeeks` 6h) paired with scheduled revalidation (`/api/revalidate` / cron) and retained snapshot fallback.
    - Aggregate totals MUST always be labelled **`"Platform-reported solves"`** (never `"unique questions solved"`), because the same problem may exist across platforms without cross-platform deduplication.
+
+---
+
+## 7. Milestone 5 As-Built Operational Notes (Cache Durability, Cron & WebGL Warning)
+
+### 7.1 Cache & Snapshot Durability
+- **In-Memory Fallback Volatility:** `InMemorySnapshotStore` (`src/lib/stats/snapshot/store.ts`) persists snapshots only inside process memory and is **not durable across serverless cold starts**, function recycle events, or multi-instance scaling. During a cold outage with no persistent store configured, `src/app/page.tsx` and `src/lib/stats/service.ts` fall back safely to the November 30, 2026 `371+` historical baseline (`historical-fallback`).
+- **Optional Upstash Persistence (Recommended for Production):** `UpstashRestSnapshotStore` (`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`, strictly server-only) is **optional** so local development and stateless previews run without external infrastructure, and **recommended for production reliability** so last-known-good snapshots (`stale` / `partial` recovery) and ETag metadata survive cold starts.
+- **Daily Vercel Hobby Cron Cadence:** `vercel.json` schedules `/api/cron/refresh-stats` (`0 2 * * *`), which executes **once daily** (`02:00 UTC`) under Vercel Hobby cron limits and authorizes requests via `CRON_SECRET` (`503` if unset, `401` on invalid bearer token).
+- **TTL & Revalidation Semantics:** Per-provider `unstable_cache` TTLs (`codeforces`: `7200s` / 2h, `leetcode`: `21600s` / 6h, `geeksforgeeks`: `21600s` / 6h, `github`: `43200s` / 12h) and page ISR (`export const revalidate = 7200`) bound staleness windows cleanly and **do not guarantee an immediate upstream refresh** on visitor requests unless explicitly purged via `/api/cron/refresh-stats`.
+
+### 7.2 Non-Blocking `THREE.Clock` Deprecation Warning
+- **Root Cause:** `@react-three/fiber@9.8.2` internally instantiates `new THREE.Clock()` inside its event/store initialization (`node_modules/@react-three/fiber/dist/events-*.js`), which emits Three.js `0.187.0` deprecation notice `THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.` in Chromium consoles.
+- **Verification & Status:** Portfolio 3D components (`src/components/three/*`) do **not** construct `THREE.Clock` directly (animation uses R3F `useFrame` delta clamping). `9.8.2` is currently the latest stable React 19 compatible `@react-three/fiber` release (only `10.0.0-alpha` / `canary` pre-releases exist above it), and `node_modules` is intentionally left unmodified.
+- **Impact:** Non-blocking console warning only; zero uncaught errors, zero functional impact, and full WebGL + SVG fallback behavior passes all Playwright assertions.

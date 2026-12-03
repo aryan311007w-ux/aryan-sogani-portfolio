@@ -3,7 +3,13 @@
 import { motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
 
-export function HeroSchematicMotif() {
+interface HeroSchematicMotifProps {
+  statusLabel?: string;
+}
+
+export function HeroSchematicMotif({
+  statusLabel = "ARCHITECTURAL SVG SCHEMATIC",
+}: HeroSchematicMotifProps = {}) {
   const prefersReducedMotion = useReducedMotion();
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
 
@@ -236,7 +242,7 @@ export function HeroSchematicMotif() {
 
       <div className="flex items-center justify-between border-t border-hairline pt-3 tabular-telemetry text-[11px] text-ink-muted">
         <span>ECE // IIIT PUNE</span>
-        <span>3D SPECIMEN SLATED M5</span>
+        <span>{statusLabel}</span>
       </div>
     </div>
   );
