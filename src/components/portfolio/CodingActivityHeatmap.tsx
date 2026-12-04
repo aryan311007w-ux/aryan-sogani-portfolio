@@ -7,7 +7,6 @@ import {
   type KeyboardEvent,
   type MouseEvent,
 } from "react";
-import { MetaLabel } from "@/components/editorial/MetaLabel";
 import {
   buildRollingCalendarModel,
   CLIENT_PLATFORM_METRIC_CONFIG,
@@ -43,25 +42,6 @@ const WEEKDAY_ROW_LABELS = [
   { row: 5, text: "Fri" },
   { row: 6, text: "" },
 ] as const;
-
-function getLegendSwatchClasses(
-  level: "unavailable" | 0 | 1 | 2 | 3 | 4
-): string {
-  switch (level) {
-    case "unavailable":
-      return "heatmap-unavailable border border-dashed border-hairline";
-    case 0:
-      return "border border-hairline bg-surface";
-    case 1:
-      return "border border-accent/40 bg-accent-soft";
-    case 2:
-      return "border border-accent/70 bg-accent/45";
-    case 3:
-      return "border border-accent bg-accent/80";
-    case 4:
-      return "border border-hairline-strong bg-accent";
-  }
-}
 
 export function CodingActivityHeatmap({
   days: rawDays,
@@ -211,7 +191,7 @@ export function CodingActivityHeatmap({
   const legendItems =
     activeFilter === "all"
       ? [
-          { label: "0 active", level: 0 as const },
+          { label: "0", level: 0 as const },
           { label: "1 platform", level: 1 as const },
           { label: "2 platforms", level: 2 as const },
           { label: "3 platforms", level: 3 as const },
@@ -231,22 +211,18 @@ export function CodingActivityHeatmap({
     : `365-day coding activity calendar filtered by ${activeFilter} in ${calendar.timezone} timezone. Use arrow keys to change date.`;
 
   return (
-    <div className="min-w-0 border border-hairline bg-surface p-5 sm:p-6">
-      <div className="flex flex-col justify-between gap-4 border-b border-hairline pb-5 lg:flex-row lg:items-start">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h3 className="text-base font-semibold tracking-tight text-ink sm:text-lg">
-              365-Day Coding Activity Calendar
-            </h3>
-            <MetaLabel tone={hasAnyAvailableDay ? "live" : "baseline"} bordered>
-              {hasAnyAvailableDay
-                ? "Daily Feed Connected"
-                : "Awaiting M5 Live Sync"}
-            </MetaLabel>
-          </div>
+    <div
+      data-filter={activeFilter}
+      className="hm-grid-wrap min-w-0 border border-hairline bg-surface p-5 sm:p-6"
+    >
+      <div className="flex flex-col gap-3.5 border-b border-hairline pb-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 className="text-base font-semibold tracking-tight text-ink sm:text-lg">
+            Coding Activity
+          </h3>
           <p className="tabular-telemetry text-xs text-ink-muted">
-            Window: {calendar.startDate} → {calendar.endDate} ({calendar.totalDays}{" "}
-            days · Timezone: {calendar.timezone})
+            {calendar.startDate} → {calendar.endDate} · {calendar.totalDays}{" "}
+            days · {calendar.timezone}
           </p>
         </div>
 
@@ -263,32 +239,23 @@ export function CodingActivityHeatmap({
         className="mt-5 space-y-4"
       >
         {!hasAnyAvailableDay ? (
-          <div className="flex flex-col justify-between gap-2 border border-status-baseline/35 bg-subtle/50 px-4 py-3 sm:flex-row sm:items-center">
-            <div className="space-y-0.5">
-              <p className="tabular-telemetry text-xs font-semibold tracking-wider text-status-baseline uppercase">
-                Empty Daily Heatmap — Zero Fabricated Activity
-              </p>
-              <p className="text-xs leading-relaxed text-ink-secondary">
-                Live platform API providers connect in Milestone 5. Calendar
-                cells remain unsynced rather than inventing or interpolating
-                daily activity from the November 30, 2026 historical totals.
-              </p>
-            </div>
-            <span className="tabular-telemetry shrink-0 text-[11px] text-ink-muted">
-              365 SLOTS READY
+          <div className="flex flex-wrap items-center justify-between gap-2 border border-hairline bg-subtle/40 px-4 py-2.5 text-xs text-ink-secondary">
+            <span>Daily activity unavailable for this view.</span>
+            <span className="tabular-telemetry text-[11px] text-ink-muted">
+              No synthetic daily data
             </span>
           </div>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-2 border border-hairline bg-subtle/40 px-4 py-2.5 text-xs text-ink-secondary">
             <span>
-              Active days in window (
+              Active days (
               {activeFilter === "all"
-                ? "all platforms"
+                ? "All platforms"
                 : CLIENT_PLATFORM_METRIC_CONFIG[activeFilter].displayName}
-              ):
+              )
             </span>
             <span className="tabular-telemetry font-semibold text-ink">
-              {cellPresentations.activeCount} / {calendar.totalDays} days
+              {cellPresentations.activeCount} / {calendar.totalDays}
             </span>
           </div>
         )}
@@ -393,7 +360,9 @@ export function CodingActivityHeatmap({
                 >
                   <span
                     aria-hidden="true"
-                    className={`inline-block h-3 w-3 ${getLegendSwatchClasses(item.level)}`}
+                    data-level={String(item.level)}
+                    style={{ width: "12px", height: "12px", cursor: "default" }}
+                    className="hm-c inline-block"
                   />
                   <span className="tabular-telemetry text-[11px] text-ink-secondary">
                     {item.label}
@@ -409,36 +378,6 @@ export function CodingActivityHeatmap({
         </div>
 
         <ActivityTooltip day={inspectedDay} filterMode={activeFilter} />
-
-        {/* Screen-reader and provider status summary */}
-        <div className="grid grid-cols-1 gap-3 border-t border-hairline pt-4 sm:grid-cols-3">
-          {(["leetcode", "codeforces", "geeksforgeeks"] as const).map(
-            (platformId) => {
-              const state = providers[platformId];
-              return (
-                <div
-                  key={platformId}
-                  className="border border-hairline bg-canvas/55 p-3"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-ink">
-                      {state.platformName}
-                    </span>
-                    <span className="tabular-telemetry text-[10px] text-ink-muted uppercase">
-                      {state.status}
-                    </span>
-                  </div>
-                  <p className="tabular-telemetry mt-1 text-[11px] text-ink-secondary">
-                    Metric: {state.metricLabel}
-                  </p>
-                  <p className="mt-1 text-[11px] leading-relaxed text-ink-muted">
-                    {state.disclosure}
-                  </p>
-                </div>
-              );
-            }
-          )}
-        </div>
       </div>
     </div>
   );

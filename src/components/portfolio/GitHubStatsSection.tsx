@@ -1,8 +1,12 @@
 import { MetaLabel } from "@/components/editorial/MetaLabel";
 import { SocialLink } from "@/components/editorial/SocialLink";
-import { formatKolkataDateTimeLabel, formatShortHumanDate } from "@/lib/activity";
+import {
+  formatShortHumanDate,
+  isoTimestampToKolkataDateKey,
+} from "@/lib/activity";
 import type { SocialLink as SocialLinkType } from "@/lib/schemas";
 import type { GitHubStatsEnvelope } from "@/lib/stats/normalizers/github";
+import { PlatformBrandLogo } from "./PlatformBrandLogo";
 
 interface GitHubStatsSectionProps {
   github?: GitHubStatsEnvelope | null;
@@ -20,18 +24,6 @@ export function GitHubStatsSection({
     `https://github.com/${handle}`;
 
   const dataState = github?.dataState ?? "unavailable";
-  const badgeTone =
-    dataState === "fresh"
-      ? "live"
-      : dataState === "stale"
-        ? "cached"
-        : "default";
-  const badgeLabel =
-    dataState === "fresh"
-      ? "Fresh Live"
-      : dataState === "stale"
-        ? "Stale Cache"
-        : "Unavailable";
 
   return (
     <section
@@ -39,19 +31,26 @@ export function GitHubStatsSection({
       data-testid="github-stats-section"
       className="border border-hairline bg-surface p-5 sm:p-6"
     >
-      <div className="flex flex-col justify-between gap-3 border-b border-hairline pb-4 sm:flex-row sm:items-start">
-        <div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h3 className="text-base font-semibold tracking-tight text-ink sm:text-lg">
-              GitHub Profile &amp; Public Repositories
-            </h3>
-            <MetaLabel tone={badgeTone} bordered>
-              {badgeLabel}
-            </MetaLabel>
+      <div className="flex flex-col justify-between gap-4 border-b border-hairline pb-4 sm:flex-row sm:items-center">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center border border-hairline bg-subtle/60">
+            <PlatformBrandLogo platform="github" size={20} />
           </div>
-          <p className="tabular-telemetry mt-1 text-xs text-ink-muted">
-            @{handle} · Separated from DSA platform-reported solve totals
-          </p>
+          <div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h3 className="text-base font-semibold tracking-tight text-ink sm:text-lg">
+                GitHub Repositories
+              </h3>
+              {dataState === "stale" ? (
+                <MetaLabel tone="cached" bordered>
+                  Cached
+                </MetaLabel>
+              ) : null}
+            </div>
+            <p className="tabular-telemetry mt-0.5 text-xs text-ink-muted">
+              @{handle}
+            </p>
+          </div>
         </div>
 
         <SocialLink
@@ -63,47 +62,29 @@ export function GitHubStatsSection({
 
       {github?.profile ? (
         <div className="mt-5 space-y-5">
-          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="border border-hairline bg-canvas/55 p-3">
-              <dt className="tabular-telemetry text-[10px] tracking-widest text-ink-muted uppercase">
-                Public Repos
-              </dt>
-              <dd className="tabular-telemetry mt-1 text-2xl font-semibold text-ink">
+          <div className="flex flex-wrap items-baseline justify-between gap-4 border border-hairline bg-canvas/55 px-4 py-3">
+            <div className="flex items-baseline gap-3">
+              <span className="tabular-telemetry text-2xl font-semibold text-ink">
                 {github.profile.publicRepos}
-              </dd>
+              </span>
+              <span className="text-xs text-ink-secondary">
+                Public repositories
+              </span>
             </div>
-            <div className="border border-hairline bg-canvas/55 p-3">
-              <dt className="tabular-telemetry text-[10px] tracking-widest text-ink-muted uppercase">
-                Followers
-              </dt>
-              <dd className="tabular-telemetry mt-1 text-2xl font-semibold text-ink">
-                {github.profile.followers}
-              </dd>
-            </div>
-            <div className="border border-hairline bg-canvas/55 p-3">
-              <dt className="tabular-telemetry text-[10px] tracking-widest text-ink-muted uppercase">
-                Following
-              </dt>
-              <dd className="tabular-telemetry mt-1 text-2xl font-semibold text-ink">
-                {github.profile.following}
-              </dd>
-            </div>
-            <div className="border border-hairline bg-canvas/55 p-3">
-              <dt className="tabular-telemetry text-[10px] tracking-widest text-ink-muted uppercase">
-                Last Updated
-              </dt>
-              <dd className="tabular-telemetry mt-1 text-xs font-medium text-ink">
-                {github.updatedAt
-                  ? formatKolkataDateTimeLabel(github.updatedAt)
-                  : "Unavailable"}
-              </dd>
-            </div>
-          </dl>
+            {github.updatedAt ? (
+              <span className="tabular-telemetry text-[11px] text-ink-muted">
+                Updated{" "}
+                {formatShortHumanDate(
+                  isoTimestampToKolkataDateKey(github.updatedAt)
+                )}
+              </span>
+            ) : null}
+          </div>
 
           {github.repositories.length > 0 ? (
             <div>
               <p className="tabular-telemetry text-[11px] tracking-widest text-ink-muted uppercase">
-                Selected Public Repositories ({github.repositories.length})
+                Selected Repositories ({github.repositories.length})
               </p>
               <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
                 {github.repositories.map((repo) => (
@@ -129,14 +110,14 @@ export function GitHubStatsSection({
                       </div>
                       <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-ink-secondary">
                         {repo.description ??
-                          "Public GitHub repository without description."}
+                          "Public repository without description."}
                       </p>
                     </div>
 
                     <div className="mt-3 flex items-center justify-between border-t border-hairline/70 pt-2.5 tabular-telemetry text-[10px] text-ink-muted">
                       <span>Stars: {repo.stars}</span>
                       <span>
-                        Updated: {formatShortHumanDate(repo.updatedAt.slice(0, 10))}
+                        Updated {formatShortHumanDate(repo.updatedAt.slice(0, 10))}
                       </span>
                     </div>
                   </article>
@@ -148,19 +129,14 @@ export function GitHubStatsSection({
       ) : (
         <div className="mt-4 border border-hairline bg-subtle/40 p-4 text-xs leading-relaxed text-ink-secondary">
           <p className="tabular-telemetry font-semibold text-ink uppercase">
-            GitHub REST Data Unavailable
+            GitHub Overview Unavailable
           </p>
           <p className="mt-1">
-            {github?.errorMessage ??
-              "Live GitHub REST API data was not retrieved in this offline/fallback view."}
+            Repository feed unavailable offline — direct profile link remains
+            active above.
           </p>
         </div>
       )}
-
-      <p className="mt-4 text-[11px] leading-relaxed text-ink-muted">
-        {github?.disclosure ??
-          "Public GitHub REST profile & repository summary. No synthetic contribution heatmap is fabricated without authenticated GraphQL scope."}
-      </p>
     </section>
   );
 }

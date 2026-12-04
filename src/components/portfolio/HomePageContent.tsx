@@ -78,9 +78,9 @@ export function HomePageContent({
           id="problem-solving"
           folioNumber="01"
           label="Problem Solving"
-          title="Problem Solving / Coding Activity"
+          title="Problem Solving"
           headingId="problem-solving-heading"
-          description="Dynamic platform-reported solve totals across LeetCode, Codeforces, and GeeksforGeeks paired with a 365-day activity heatmap and GitHub repository overview."
+          description="Problem-solving progress across LeetCode, Codeforces, and GeeksforGeeks paired with daily coding activity."
         >
           <ProblemSolvingShowcase
             baselines={historicalBaselines}

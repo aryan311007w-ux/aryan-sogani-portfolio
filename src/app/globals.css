@@ -174,6 +174,106 @@
   outline-offset: 1px;
 }
 
+.platform-card {
+  --brand-color: var(--accent-primary);
+  --brand-text: var(--accent-primary);
+  background-color: color-mix(in srgb, var(--brand-color) 5.5%, var(--bg-surface));
+  border-color: color-mix(in srgb, var(--brand-color) 28%, var(--border-hairline));
+  border-top-width: 3px;
+  border-top-color: var(--brand-color);
+  transition: transform 180ms ease, background-color 180ms ease, border-color 180ms ease;
+}
+
+.platform-card:hover {
+  transform: translateY(-2px);
+  background-color: color-mix(in srgb, var(--brand-color) 9.5%, var(--bg-surface));
+  border-color: color-mix(in srgb, var(--brand-color) 46%, var(--border-hairline));
+  border-top-color: var(--brand-color);
+}
+
+.dark .platform-card {
+  background-color: color-mix(in srgb, var(--brand-color) 9%, var(--bg-surface));
+  border-color: color-mix(in srgb, var(--brand-color) 32%, var(--border-hairline));
+  border-top-color: var(--brand-color);
+}
+
+.dark .platform-card:hover {
+  background-color: color-mix(in srgb, var(--brand-color) 14%, var(--bg-surface));
+  border-color: color-mix(in srgb, var(--brand-color) 52%, var(--border-hairline));
+  border-top-color: var(--brand-color);
+}
+
+.platform-card[data-platform="leetcode"] {
+  --brand-color: #ffa116;
+  --brand-text: #8f5200;
+}
+
+.platform-card[data-platform="codeforces"] {
+  --brand-color: #1f8acb;
+  --brand-text: #0f6296;
+}
+
+.platform-card[data-platform="geeksforgeeks"] {
+  --brand-color: #2f8d46;
+  --brand-text: #1e6b31;
+}
+
+.dark .platform-card[data-platform="leetcode"] {
+  --brand-text: #ffb340;
+}
+
+.dark .platform-card[data-platform="codeforces"] {
+  --brand-text: #5cb6ed;
+}
+
+.dark .platform-card[data-platform="geeksforgeeks"] {
+  --brand-text: #53c76e;
+}
+
+.platform-logo-badge {
+  border-color: color-mix(in srgb, var(--brand-color) 32%, var(--border-hairline));
+  background-color: color-mix(in srgb, var(--brand-color) 10%, var(--bg-surface));
+}
+
+.dark .platform-logo-badge {
+  border-color: color-mix(in srgb, var(--brand-color) 42%, var(--border-hairline));
+  background-color: color-mix(in srgb, var(--brand-color) 16%, var(--bg-surface));
+}
+
+.platform-accent-text {
+  color: var(--brand-text);
+}
+
+.hm-grid-wrap[data-filter="leetcode"] .hm-c[data-level]:not([data-level="0"]):not([data-level="unavailable"]) {
+  --accent-primary: #b86c00;
+  --accent-soft: #fff1db;
+}
+
+.dark .hm-grid-wrap[data-filter="leetcode"] .hm-c[data-level]:not([data-level="0"]):not([data-level="unavailable"]) {
+  --accent-primary: #ffa116;
+  --accent-soft: #38250b;
+}
+
+.hm-grid-wrap[data-filter="codeforces"] .hm-c[data-level]:not([data-level="0"]):not([data-level="unavailable"]) {
+  --accent-primary: #1f8acb;
+  --accent-soft: #e1f2fc;
+}
+
+.dark .hm-grid-wrap[data-filter="codeforces"] .hm-c[data-level]:not([data-level="0"]):not([data-level="unavailable"]) {
+  --accent-primary: #3ea7e8;
+  --accent-soft: #102a3b;
+}
+
+.hm-grid-wrap[data-filter="geeksforgeeks"] .hm-c[data-level]:not([data-level="0"]):not([data-level="unavailable"]) {
+  --accent-primary: #2f8d46;
+  --accent-soft: #e3f4e7;
+}
+
+.dark .hm-grid-wrap[data-filter="geeksforgeeks"] .hm-c[data-level]:not([data-level="0"]):not([data-level="unavailable"]) {
+  --accent-primary: #44b55f;
+  --accent-soft: #122d19;
+}
+
 @media print {
   body {
     background-color: #ffffff;

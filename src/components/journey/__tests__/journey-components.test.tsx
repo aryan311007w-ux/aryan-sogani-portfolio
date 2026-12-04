@@ -40,14 +40,29 @@ describe("ProblemSolvingShowcase & CodingActivityHeatmap UI", () => {
 
     const text = container.textContent ?? "";
     assert.ok(text.includes("371+"));
-    assert.ok(text.includes("Platform-reported solves"));
-    assert.ok(text.includes("November 30, 2026"));
+    assert.ok(text.includes("PLATFORM-REPORTED SOLVES"));
+    assert.ok(text.includes("Problems solved across three platforms."));
+    assert.ok(
+      text.includes(
+        "Total combines platform-reported solves; the same problem may exist on more than one platform."
+      )
+    );
+    assert.ok(text.includes("30 Nov 2026"));
     assert.ok(text.includes("168+"));
     assert.ok(text.includes("100+"));
     assert.ok(text.includes("103+"));
     assert.ok(text.includes("1277"));
-    assert.ok(text.includes("Empty Daily Heatmap — Zero Fabricated Activity"));
+    assert.ok(text.includes("Coding Activity"));
+    assert.ok(text.includes("Daily activity unavailable for this view."));
     assert.equal(text.toLowerCase().includes("371 unique"), false);
+    assert.equal(text.includes("Counting Rule"), false);
+    assert.equal(text.includes("History Scope"), false);
+    assert.equal(text.includes("Cache / Sync"), false);
+
+    assert.ok(screen.getByRole("img", { name: "LeetCode logo" }));
+    assert.ok(screen.getByRole("img", { name: "Codeforces logo" }));
+    assert.ok(screen.getByRole("img", { name: "GeeksforGeeks logo" }));
+    assert.ok(screen.getByRole("img", { name: "GitHub logo" }));
 
     const allTab = screen.getByRole("tab", { name: "All Platforms" });
     const lcTab = screen.getByRole("tab", { name: "LeetCode" });
@@ -105,6 +120,16 @@ describe("ProblemSolvingShowcase & CodingActivityHeatmap UI", () => {
             rec.platform === "codeforces"
               ? { label: "Rating", displayValue: "1410", numericValue: 1410 }
               : undefined,
+          statsExtra:
+            rec.platform === "codeforces"
+              ? { rating: 1410, rank: "specialist", contestsAttended: 8 }
+              : undefined,
+          difficultyBreakdown:
+            rec.platform === "leetcode"
+              ? { easy: 110, medium: 105, hard: 25 }
+              : rec.platform === "geeksforgeeks"
+                ? { basic: 20, easy: 65, medium: 40, hard: 10 }
+                : undefined,
         };
       }),
       dailyActivityDays: [
@@ -122,6 +147,15 @@ describe("ProblemSolvingShowcase & CodingActivityHeatmap UI", () => {
           platform: "codeforces",
           value: 2,
           metricKind: "codeforces-submissions",
+          source: "live",
+          fetchedAt: "2026-12-04T10:15:00+05:30",
+          available: true,
+        },
+        {
+          date: "2026-12-04",
+          platform: "geeksforgeeks",
+          value: 1,
+          metricKind: "gfg-solved-timestamps",
           source: "live",
           fetchedAt: "2026-12-04T10:15:00+05:30",
           available: true,
@@ -149,15 +183,20 @@ describe("ProblemSolvingShowcase & CodingActivityHeatmap UI", () => {
     assert.equal(screen.getByTestId("aggregate-solves-value").textContent, "525");
     assert.equal(text.includes("371+"), false);
     assert.equal(text.includes("168+"), false);
-    assert.ok(text.includes("FRESH · LIVE VERIFIED TOTALS"));
+    assert.ok(text.includes("Updated 4 Dec 2026"));
     assert.ok(text.includes("240"));
     assert.ok(text.includes("150"));
     assert.ok(text.includes("135"));
     assert.ok(text.includes("1410"));
+    assert.ok(text.includes("Specialist"));
+    assert.ok(text.includes("Basic"));
+    assert.ok(text.includes("Medium"));
 
     const tooltip = screen.getByRole("status");
-    assert.match(tooltip.textContent ?? "", /2 \/ 3 active platforms/);
-    assert.match(tooltip.textContent ?? "", /LeetCode daily submissions/);
+    assert.match(tooltip.textContent ?? "", /3 \/ 3 active/);
+    assert.match(tooltip.textContent ?? "", /4 submissions/);
+    assert.match(tooltip.textContent ?? "", /2 submissions/);
+    assert.match(tooltip.textContent ?? "", /1 solved/);
   });
 
   it("renders PARTIAL and UNAVAILABLE states clearly without fabricating missing counts as 0", () => {
@@ -208,8 +247,8 @@ describe("ProblemSolvingShowcase & CodingActivityHeatmap UI", () => {
 
     const text = container.textContent ?? "";
     assert.equal(screen.getByTestId("aggregate-solves-value").textContent, "330+");
-    assert.ok(text.includes("PARTIAL · 2 OF 3 SYNCED"));
-    assert.ok(text.includes("Partial synchronization: missing count for GeeksforGeeks"));
+    assert.ok(text.includes("Partial · 2 of 3 Synced"));
+    assert.ok(text.includes("Unavailable excluded (not counted as zero): GeeksforGeeks"));
     assert.ok(text.includes("Unavailable"));
   });
 });

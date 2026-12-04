@@ -1,32 +1,45 @@
 import { MetaLabel } from "@/components/editorial/MetaLabel";
 import { SocialLink } from "@/components/editorial/SocialLink";
 import {
-  formatKolkataDateTimeLabel,
   formatShortHumanDate,
+  type CodingPlatformId,
   type NormalizedPlatformStatsRecord,
-  type PlatformStatsFreshnessState,
 } from "@/lib/activity";
+import { PlatformBrandLogo } from "./PlatformBrandLogo";
 
 interface PlatformSolveSummaryProps {
   platforms: readonly NormalizedPlatformStatsRecord[];
 }
 
-function getPlatformBadgeMeta(platform: NormalizedPlatformStatsRecord): {
-  tone: "live" | "cached" | "baseline" | "default";
+const SOLVE_UNIT_LABEL: Record<CodingPlatformId, string> = {
+  leetcode: "Accepted problems",
+  codeforces: "Distinct solved",
+  geeksforgeeks: "Problems solved",
+};
+
+function formatCodeforcesRank(rawRank: string): string {
+  return rawRank
+    .trim()
+    .split(/\s+/)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(" ");
+}
+
+function getCompactStatusBadge(platform: NormalizedPlatformStatsRecord): {
+  tone: "cached" | "baseline" | "default";
   label: string;
-} {
-  const state: PlatformStatsFreshnessState = platform.dataState;
-  switch (state) {
+} | null {
+  switch (platform.dataState) {
     case "fresh":
-      return { tone: "live", label: "Fresh Live" };
+      return null;
     case "stale":
-      return { tone: "cached", label: "Stale Cache" };
+      return { tone: "cached", label: "Cached" };
     case "historical-fallback":
       return {
         tone: "baseline",
         label: platform.snapshotDate
-          ? `Historical · ${formatShortHumanDate(platform.snapshotDate)}`
-          : "Historical Fallback",
+          ? formatShortHumanDate(platform.snapshotDate)
+          : "Snapshot",
       };
     case "unavailable":
       return { tone: "default", label: "Unavailable" };
@@ -37,143 +50,197 @@ export function PlatformSolveSummary({
   platforms,
 }: PlatformSolveSummaryProps) {
   return (
-    <div className="grid grid-cols-1 divide-y divide-hairline border border-hairline bg-surface md:grid-cols-3 md:divide-x md:divide-y-0">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
       {platforms.map((platform) => {
-        const badge = getPlatformBadgeMeta(platform);
-        const ttlHours = Math.round(platform.cachePolicy.revalidateSeconds / 3600);
+        const compactStatus = getCompactStatusBadge(platform);
+        const breakdown = platform.difficultyBreakdown;
+        const hasGfgDifficulty =
+          platform.platform === "geeksforgeeks" &&
+          breakdown &&
+          (typeof breakdown.basic === "number" ||
+            typeof breakdown.easy === "number" ||
+            typeof breakdown.medium === "number" ||
+            typeof breakdown.hard === "number");
+        const hasLeetCodeDifficulty =
+          platform.platform === "leetcode" &&
+          breakdown &&
+          (typeof breakdown.easy === "number" ||
+            typeof breakdown.medium === "number" ||
+            typeof breakdown.hard === "number");
+
+        const cfRating =
+          platform.platform === "codeforces"
+            ? (platform.statsExtra?.rating ??
+              platform.secondaryMetric?.numericValue ??
+              null)
+            : null;
+        const cfRank =
+          platform.platform === "codeforces" && platform.statsExtra?.rank
+            ? formatCodeforcesRank(platform.statsExtra.rank)
+            : null;
 
         return (
           <article
             key={platform.platform}
             data-platform={platform.platform}
             data-state={platform.dataState}
-            className="flex flex-col justify-between p-5 sm:p-6"
+            className="platform-card flex flex-col justify-between border p-5 sm:p-6"
           >
             <div>
-              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-hairline pb-3">
-                <div>
-                  <h3 className="text-base font-semibold tracking-tight text-ink">
-                    {platform.platformName}
-                  </h3>
-                  <p className="tabular-telemetry mt-0.5 text-xs text-ink-muted">
-                    @{platform.handle}
-                  </p>
+              {/* Brand Logo + Platform Identity */}
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="platform-logo-badge flex h-10 w-10 shrink-0 items-center justify-center border">
+                    <PlatformBrandLogo platform={platform.platform} size={20} />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-base font-semibold tracking-tight text-ink">
+                      {platform.platformName}
+                    </h3>
+                    <p className="tabular-telemetry truncate text-xs text-ink-muted">
+                      @{platform.handle}
+                    </p>
+                  </div>
                 </div>
-                <MetaLabel tone={badge.tone} bordered>
-                  {badge.label}
-                </MetaLabel>
+
+                {compactStatus ? (
+                  <MetaLabel tone={compactStatus.tone} bordered>
+                    {compactStatus.label}
+                  </MetaLabel>
+                ) : null}
               </div>
 
-              <div className="mt-4 flex items-baseline justify-between gap-3">
-                <span className="text-xs text-ink-secondary">
-                  Platform-reported solves
-                </span>
-                <span
-                  className={`tabular-telemetry text-3xl font-semibold tracking-tight ${
+              {/* Primary Solve Count */}
+              <div className="mt-5">
+                <p
+                  data-testid={`platform-count-${platform.platform}`}
+                  className={`tabular-telemetry text-4xl leading-none font-semibold tracking-tight ${
                     platform.dataState === "unavailable"
                       ? "text-ink-muted"
                       : "text-ink"
                   }`}
                 >
                   {platform.solvedDisplayValue}
-                </span>
+                </p>
+                <p className="mt-1.5 text-xs text-ink-secondary">
+                  {SOLVE_UNIT_LABEL[platform.platform]}
+                </p>
               </div>
 
-              {platform.secondaryMetric ? (
-                <div className="mt-2.5 flex items-baseline justify-between gap-3 border-t border-hairline/70 pt-2.5">
-                  <span className="text-xs text-ink-secondary">
-                    {platform.secondaryMetric.label}
-                  </span>
-                  <span className="tabular-telemetry text-lg font-semibold text-accent">
-                    {platform.secondaryMetric.displayValue}
-                  </span>
-                </div>
+              {/* Visually Subordinate Platform Details */}
+              {hasLeetCodeDifficulty ? (
+                <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-hairline/70 pt-3.5 tabular-telemetry text-xs">
+                  {typeof breakdown.easy === "number" ? (
+                    <div className="border border-hairline bg-surface/80 px-2.5 py-1.5">
+                      <dt className="text-[10px] tracking-wider text-ink-muted uppercase">
+                        Easy
+                      </dt>
+                      <dd className="mt-0.5 font-semibold text-ink">
+                        {breakdown.easy}
+                      </dd>
+                    </div>
+                  ) : null}
+                  {typeof breakdown.medium === "number" ? (
+                    <div className="border border-hairline bg-surface/80 px-2.5 py-1.5">
+                      <dt className="text-[10px] tracking-wider text-ink-muted uppercase">
+                        Medium
+                      </dt>
+                      <dd className="mt-0.5 font-semibold text-ink">
+                        {breakdown.medium}
+                      </dd>
+                    </div>
+                  ) : null}
+                  {typeof breakdown.hard === "number" ? (
+                    <div className="border border-hairline bg-surface/80 px-2.5 py-1.5">
+                      <dt className="text-[10px] tracking-wider text-ink-muted uppercase">
+                        Hard
+                      </dt>
+                      <dd className="mt-0.5 font-semibold text-ink">
+                        {breakdown.hard}
+                      </dd>
+                    </div>
+                  ) : null}
+                </dl>
               ) : null}
 
-              {platform.difficultyBreakdown ? (
-                <div className="mt-2.5 flex flex-wrap gap-2 border-t border-hairline/70 pt-2.5 tabular-telemetry text-[11px] text-ink-secondary">
-                  {typeof platform.difficultyBreakdown.basic === "number" ? (
-                    <span className="border border-hairline bg-canvas/60 px-2 py-0.5">
-                      Basic {platform.difficultyBreakdown.basic}
-                    </span>
+              {platform.platform === "codeforces" &&
+              (cfRating !== null || cfRank !== null) ? (
+                <dl className="mt-4 grid grid-cols-2 gap-2 border-t border-hairline/70 pt-3.5 tabular-telemetry text-xs">
+                  {cfRating !== null ? (
+                    <div className="border border-hairline bg-surface/80 px-2.5 py-1.5">
+                      <dt className="text-[10px] tracking-wider text-ink-muted uppercase">
+                        Rating
+                      </dt>
+                      <dd className="platform-accent-text mt-0.5 font-semibold">
+                        {cfRating}
+                      </dd>
+                    </div>
                   ) : null}
-                  {typeof platform.difficultyBreakdown.easy === "number" ? (
-                    <span className="border border-hairline bg-canvas/60 px-2 py-0.5">
-                      Easy {platform.difficultyBreakdown.easy}
-                    </span>
+                  {cfRank !== null ? (
+                    <div className="border border-hairline bg-surface/80 px-2.5 py-1.5">
+                      <dt className="text-[10px] tracking-wider text-ink-muted uppercase">
+                        Rank
+                      </dt>
+                      <dd className="mt-0.5 font-semibold text-ink">
+                        {cfRank}
+                      </dd>
+                    </div>
                   ) : null}
-                  {typeof platform.difficultyBreakdown.medium === "number" ? (
-                    <span className="border border-hairline bg-canvas/60 px-2 py-0.5">
-                      Med {platform.difficultyBreakdown.medium}
-                    </span>
-                  ) : null}
-                  {typeof platform.difficultyBreakdown.hard === "number" ? (
-                    <span className="border border-hairline bg-canvas/60 px-2 py-0.5">
-                      Hard {platform.difficultyBreakdown.hard}
-                    </span>
-                  ) : null}
-                </div>
+                </dl>
               ) : null}
 
-              <dl className="mt-3.5 space-y-2 border-t border-hairline/70 pt-3 text-[11px]">
-                <div>
-                  <dt className="tabular-telemetry tracking-wider text-ink-muted uppercase">
-                    Counting Rule
-                  </dt>
-                  <dd className="mt-0.5 leading-relaxed text-ink-secondary">
-                    {platform.countingRule}
-                  </dd>
-                </div>
-                {platform.statsExtra?.contestsAttended ? (
-                  <div className="flex items-baseline justify-between gap-2">
-                    <dt className="tabular-telemetry tracking-wider text-ink-muted uppercase">
-                      Rated Contests
-                    </dt>
-                    <dd className="tabular-telemetry text-ink-secondary">
-                      {platform.statsExtra.contestsAttended}
-                    </dd>
-                  </div>
-                ) : null}
-                {platform.historyCompleteness ? (
-                  <div className="flex items-baseline justify-between gap-2">
-                    <dt className="tabular-telemetry tracking-wider text-ink-muted uppercase">
-                      History Scope
-                    </dt>
-                    <dd className="tabular-telemetry text-ink-secondary uppercase">
-                      {platform.historyCompleteness}
-                    </dd>
-                  </div>
-                ) : null}
-                <div className="flex items-baseline justify-between gap-2">
-                  <dt className="tabular-telemetry tracking-wider text-ink-muted uppercase">
-                    Cache / Sync
-                  </dt>
-                  <dd className="tabular-telemetry text-ink-secondary">
-                    {ttlHours}h TTL · {platform.cacheStatus}
-                  </dd>
-                </div>
-                <div className="flex items-baseline justify-between gap-2">
-                  <dt className="tabular-telemetry tracking-wider text-ink-muted uppercase">
-                    Timestamp
-                  </dt>
-                  <dd className="tabular-telemetry text-ink-secondary">
-                    {platform.updatedAt
-                      ? formatKolkataDateTimeLabel(platform.updatedAt)
-                      : "Not synced"}
-                  </dd>
-                </div>
-              </dl>
+              {hasGfgDifficulty ? (
+                <dl className="mt-4 grid grid-cols-2 gap-2 border-t border-hairline/70 pt-3.5 tabular-telemetry text-xs sm:grid-cols-4 md:grid-cols-2">
+                  {typeof breakdown.basic === "number" ? (
+                    <div className="border border-hairline bg-surface/80 px-2.5 py-1.5">
+                      <dt className="text-[10px] tracking-wider text-ink-muted uppercase">
+                        Basic
+                      </dt>
+                      <dd className="mt-0.5 font-semibold text-ink">
+                        {breakdown.basic}
+                      </dd>
+                    </div>
+                  ) : null}
+                  {typeof breakdown.easy === "number" ? (
+                    <div className="border border-hairline bg-surface/80 px-2.5 py-1.5">
+                      <dt className="text-[10px] tracking-wider text-ink-muted uppercase">
+                        Easy
+                      </dt>
+                      <dd className="mt-0.5 font-semibold text-ink">
+                        {breakdown.easy}
+                      </dd>
+                    </div>
+                  ) : null}
+                  {typeof breakdown.medium === "number" ? (
+                    <div className="border border-hairline bg-surface/80 px-2.5 py-1.5">
+                      <dt className="text-[10px] tracking-wider text-ink-muted uppercase">
+                        Medium
+                      </dt>
+                      <dd className="mt-0.5 font-semibold text-ink">
+                        {breakdown.medium}
+                      </dd>
+                    </div>
+                  ) : null}
+                  {typeof breakdown.hard === "number" ? (
+                    <div className="border border-hairline bg-surface/80 px-2.5 py-1.5">
+                      <dt className="text-[10px] tracking-wider text-ink-muted uppercase">
+                        Hard
+                      </dt>
+                      <dd className="mt-0.5 font-semibold text-ink">
+                        {breakdown.hard}
+                      </dd>
+                    </div>
+                  ) : null}
+                </dl>
+              ) : null}
             </div>
 
-            <div className="mt-5 border-t border-hairline pt-3.5">
-              {platform.errorMessage ? (
-                <p className="mb-2 tabular-telemetry text-[11px] text-accent">
-                  Sync error: {platform.errorMessage}
+            <div className="mt-5 border-t border-hairline/70 pt-3.5">
+              {platform.dataState === "unavailable" ? (
+                <p className="mb-2 tabular-telemetry text-[11px] text-ink-muted">
+                  Unavailable — excluded from aggregate total.
                 </p>
               ) : null}
-              <p className="mb-3 text-xs leading-relaxed text-ink-muted">
-                {platform.sourceNote}
-              </p>
               <SocialLink
                 href={platform.profileUrl}
                 label={`View ${platform.platformName} Profile`}

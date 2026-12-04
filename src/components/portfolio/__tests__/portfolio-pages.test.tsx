@@ -97,10 +97,11 @@ describe("HomePage (/ route)", () => {
     assert.ok(text.includes("8.45/10"));
     assert.ok(text.includes("Societal Innovation Collaboration Portal"));
     assert.ok(text.includes("SIH Team Catalyst"));
-    assert.ok(text.includes("HISTORICAL SNAPSHOT — 30 NOVEMBER 2026"));
+    assert.ok(text.includes("Historical Snapshot · 30 Nov 2026"));
     assert.ok(text.includes("371+"));
-    assert.ok(text.includes("Platform-reported solves"));
-    assert.ok(text.includes("Empty Daily Heatmap — Zero Fabricated Activity"));
+    assert.ok(text.includes("PLATFORM-REPORTED SOLVES"));
+    assert.ok(text.includes("Daily activity unavailable for this view."));
+    assert.ok(text.includes("GitHub Repositories"));
     assert.ok(text.includes("Open Interactive Journey Map"));
     assert.ok(text.includes("168+"));
     assert.ok(text.includes("1277"));

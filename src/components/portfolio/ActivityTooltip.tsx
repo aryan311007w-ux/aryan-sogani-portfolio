@@ -2,6 +2,7 @@
 
 import {
   formatShortHumanDate,
+  type CodingPlatformId,
   type CrossPlatformActivityDay,
   type HeatmapFilterMode,
   type PlatformDailyCellState,
@@ -12,25 +13,36 @@ interface ActivityTooltipProps {
   filterMode: HeatmapFilterMode;
 }
 
-function formatPlatformDailyMetric(cell: PlatformDailyCellState): string {
+const PLATFORM_NAMES: Record<CodingPlatformId, string> = {
+  leetcode: "LeetCode",
+  codeforces: "Codeforces",
+  geeksforgeeks: "GeeksforGeeks",
+};
+
+function formatShortMetricCount(
+  platform: CodingPlatformId,
+  cell: PlatformDailyCellState
+): string {
   if (!cell.available || cell.value === null) {
-    return cell.source === "unavailable"
-      ? "Unavailable (provider error)"
-      : "Not synced (M5)";
+    return cell.source === "unavailable" ? "Unavailable" : "Not synced";
   }
-  return String(cell.value);
+  if (platform === "geeksforgeeks") {
+    return `${cell.value} solved`;
+  }
+  return `${cell.value} ${cell.value === 1 ? "submission" : "submissions"}`;
 }
 
 export function ActivityTooltip({ day, filterMode }: ActivityTooltipProps) {
   if (!day) {
     return (
       <div
+        role="status"
         aria-live="polite"
-        className="min-h-[96px] border border-hairline bg-subtle/40 p-4"
+        className="min-h-[82px] border border-hairline bg-subtle/40 p-4"
       >
         <p className="tabular-telemetry text-xs text-ink-muted">
-          Hover or focus any calendar day to inspect recorded daily activity and
-          exact metric definitions (Asia/Kolkata).
+          Hover or use arrow keys on the calendar to inspect daily activity
+          (Asia/Kolkata).
         </p>
       </div>
     );
@@ -38,17 +50,14 @@ export function ActivityTooltip({ day, filterMode }: ActivityTooltipProps) {
 
   const humanDate = formatShortHumanDate(day.date);
 
-  const selectedCell =
-    filterMode === "all" ? null : day[filterMode];
-
   return (
     <div
       role="status"
       aria-live="polite"
-      className="min-h-[96px] border border-hairline bg-subtle/45 p-4 transition-colors"
+      className="min-h-[82px] border border-hairline bg-subtle/45 p-4 transition-colors"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-hairline pb-2.5">
-        <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-hairline pb-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="tabular-telemetry text-xs font-semibold text-ink">
             {humanDate}
           </span>
@@ -57,86 +66,43 @@ export function ActivityTooltip({ day, filterMode }: ActivityTooltipProps) {
           </span>
         </div>
 
-        <span className="tabular-telemetry text-xs font-medium text-accent">
-          {filterMode === "all"
-            ? day.leetcode.available ||
-              day.codeforces.available ||
-              day.geeksforgeeks.available
-              ? `${day.activePlatformCount} / 3 active platforms`
-              : "Daily feed awaiting Milestone 5 sync"
-            : selectedCell
-              ? `${selectedCell.metricLabel}: ${formatPlatformDailyMetric(selectedCell)}`
-              : "No data"}
-        </span>
+        {filterMode === "all" &&
+        (day.leetcode.available ||
+          day.codeforces.available ||
+          day.geeksforgeeks.available) ? (
+          <span className="tabular-telemetry text-xs font-medium text-accent">
+            {day.activePlatformCount} / 3 active
+          </span>
+        ) : null}
       </div>
 
       {filterMode === "all" ? (
-        <dl className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-4">
-          <div className="border-l-2 border-hairline-strong pl-2.5">
-            <dt className="tabular-telemetry text-[10px] tracking-wider text-ink-muted uppercase">
-              Active Platforms
-            </dt>
-            <dd className="tabular-telemetry mt-0.5 text-sm font-semibold text-ink">
-              {day.leetcode.available ||
-              day.codeforces.available ||
-              day.geeksforgeeks.available
-                ? `${day.activePlatformCount} of 3`
-                : "Not synced"}
-            </dd>
-          </div>
-          <div>
-            <dt className="tabular-telemetry text-[10px] tracking-wider text-ink-muted uppercase">
-              {day.leetcode.metricLabel}
-            </dt>
-            <dd className="tabular-telemetry mt-0.5 text-sm font-medium text-ink">
-              {formatPlatformDailyMetric(day.leetcode)}
-            </dd>
-          </div>
-          <div>
-            <dt className="tabular-telemetry text-[10px] tracking-wider text-ink-muted uppercase">
-              {day.codeforces.metricLabel}
-            </dt>
-            <dd className="tabular-telemetry mt-0.5 text-sm font-medium text-ink">
-              {formatPlatformDailyMetric(day.codeforces)}
-            </dd>
-          </div>
-          <div>
-            <dt className="tabular-telemetry text-[10px] tracking-wider text-ink-muted uppercase">
-              {day.geeksforgeeks.metricLabel}
-            </dt>
-            <dd className="tabular-telemetry mt-0.5 text-sm font-medium text-ink">
-              {formatPlatformDailyMetric(day.geeksforgeeks)}
-            </dd>
-          </div>
-        </dl>
-      ) : selectedCell ? (
         <dl className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {(["leetcode", "codeforces", "geeksforgeeks"] as const).map(
+            (platform) => (
+              <div key={platform}>
+                <dt className="tabular-telemetry text-[10px] tracking-wider text-ink-muted uppercase">
+                  {PLATFORM_NAMES[platform]}
+                </dt>
+                <dd className="tabular-telemetry mt-0.5 text-sm font-medium text-ink">
+                  {formatShortMetricCount(platform, day[platform])}
+                </dd>
+              </div>
+            )
+          )}
+        </dl>
+      ) : (
+        <dl className="mt-3">
           <div>
             <dt className="tabular-telemetry text-[10px] tracking-wider text-ink-muted uppercase">
-              Metric Definition
-            </dt>
-            <dd className="mt-0.5 text-xs font-medium text-ink">
-              {selectedCell.metricLabel}
-            </dd>
-          </div>
-          <div>
-            <dt className="tabular-telemetry text-[10px] tracking-wider text-ink-muted uppercase">
-              Recorded Count
+              {PLATFORM_NAMES[filterMode]}
             </dt>
             <dd className="tabular-telemetry mt-0.5 text-sm font-semibold text-ink">
-              {formatPlatformDailyMetric(selectedCell)}
-            </dd>
-          </div>
-          <div>
-            <dt className="tabular-telemetry text-[10px] tracking-wider text-ink-muted uppercase">
-              Feed Status
-            </dt>
-            <dd className="tabular-telemetry mt-0.5 text-xs text-ink-secondary uppercase">
-              {selectedCell.source}
+              {formatShortMetricCount(filterMode, day[filterMode])}
             </dd>
           </div>
         </dl>
-      ) : null}
+      )}
     </div>
   );
 }

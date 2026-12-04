@@ -42,6 +42,7 @@ test.describe("Developer HQ Milestone 3 — Browser & Responsive Audit", () => {
     page,
     request,
   }) => {
+    test.setTimeout(60000);
     const consoleErrors: string[] = [];
     page.on("pageerror", (err) => consoleErrors.push(err.message));
     page.on("console", (msg) => {
@@ -83,6 +84,16 @@ test.describe("Developer HQ Milestone 3 — Browser & Responsive Audit", () => {
     await expect(aggregateEl).toBeVisible();
     await expect(aggregateEl).toHaveText(/^(?:\d+\+?|Unavailable)$/);
     await expect(page.getByText("Platform-reported solves").first()).toBeVisible();
+    await expect(page.getByTestId("global-stats-updated")).toBeVisible();
+    await expect(page.getByRole("img", { name: "LeetCode logo" })).toBeVisible();
+    await expect(page.getByRole("img", { name: "Codeforces logo" })).toBeVisible();
+    await expect(page.getByRole("img", { name: "GeeksforGeeks logo" })).toBeVisible();
+    await expect(page.getByRole("img", { name: "GitHub logo" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "View LeetCode Profile" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "View Codeforces Profile" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "View GeeksforGeeks Profile" })).toBeVisible();
+    await expect(page.getByText("Counting Rule")).toHaveCount(0);
+    await expect(page.getByText("History Scope")).toHaveCount(0);
     await expect(page.getByTestId("github-stats-section")).toBeVisible();
     await expect(
       page.getByText("Societal Innovation Collaboration Portal").first()
@@ -112,6 +123,38 @@ test.describe("Developer HQ Milestone 3 — Browser & Responsive Audit", () => {
     const allPlatformsTab = page.getByRole("tab", { name: "All Platforms" });
     await allPlatformsTab.click();
     await expect(allPlatformsTab).toHaveAttribute("aria-selected", "true");
+
+    // Capture Coding Statistics screenshots in Light and Dark mode
+    const codingSection = page.locator("#problem-solving");
+    await page.evaluate(() => {
+      const el = document.getElementById("problem-solving");
+      if (el) {
+        const y = el.getBoundingClientRect().top + window.scrollY - 88;
+        window.scrollTo(0, Math.max(0, y));
+      }
+    });
+    await page.waitForTimeout(200);
+    await codingSection.screenshot({
+      path: path.join(SCREENSHOT_DIR, "desktop-1440-coding-light.png"),
+    });
+
+    const polarityToggle = page.getByRole("button", {
+      name: /Switch theme polarity/i,
+    });
+    await polarityToggle.click();
+    await page.evaluate(() => {
+      const el = document.getElementById("problem-solving");
+      if (el) {
+        const y = el.getBoundingClientRect().top + window.scrollY - 88;
+        window.scrollTo(0, Math.max(0, y));
+      }
+    });
+    await page.waitForTimeout(200);
+    await codingSection.screenshot({
+      path: path.join(SCREENSHOT_DIR, "desktop-1440-coding-dark.png"),
+    });
+    await polarityToggle.click();
+    await page.waitForTimeout(150);
 
     await assertNoHorizontalOverflow(page);
     await page.evaluate(() => window.scrollTo(0, 0));
