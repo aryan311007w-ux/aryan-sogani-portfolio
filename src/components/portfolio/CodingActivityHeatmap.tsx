@@ -1,23 +1,32 @@
 "use client";
 
-import { useMemo, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+} from "react";
 import { MetaLabel } from "@/components/editorial/MetaLabel";
 import {
   buildRollingCalendarModel,
+  CLIENT_PLATFORM_METRIC_CONFIG,
+  expandCompactHeatmapActivity,
   getFilterHasAnyAvailableDay,
   getHeatmapCellPresentation,
   HISTORICAL_SNAPSHOT_ANCHOR_DATE,
-  PLATFORM_METRIC_CONFIG,
   type CodingPlatformId,
+  type CompactHeatmapActivityPayload,
   type CrossPlatformActivityDay,
   type HeatmapFilterMode,
   type ProviderSyncState,
-} from "@/lib/activity";
+} from "@/lib/activity/presentation";
 import { ActivityTooltip } from "./ActivityTooltip";
 import { PlatformActivityFilters } from "./PlatformActivityFilters";
 
 interface CodingActivityHeatmapProps {
-  days: readonly CrossPlatformActivityDay[];
+  days?: readonly CrossPlatformActivityDay[];
+  compactActivity?: CompactHeatmapActivityPayload;
   providers: Record<CodingPlatformId, ProviderSyncState>;
   anchorDate?: string;
   initialFilter?: HeatmapFilterMode;
@@ -35,27 +44,28 @@ const WEEKDAY_ROW_LABELS = [
   { row: 6, text: "" },
 ] as const;
 
-function getCellColorClasses(
+function getLegendSwatchClasses(
   level: "unavailable" | 0 | 1 | 2 | 3 | 4
 ): string {
   switch (level) {
     case "unavailable":
-      return "heatmap-unavailable border border-dashed border-hairline text-ink-muted";
+      return "heatmap-unavailable border border-dashed border-hairline";
     case 0:
-      return "border border-hairline bg-surface text-ink-muted";
+      return "border border-hairline bg-surface";
     case 1:
-      return "border border-accent/40 bg-accent-soft text-accent";
+      return "border border-accent/40 bg-accent-soft";
     case 2:
-      return "border border-accent/70 bg-accent/45 text-ink";
+      return "border border-accent/70 bg-accent/45";
     case 3:
-      return "border border-accent bg-accent/80 text-accent-ink";
+      return "border border-accent bg-accent/80";
     case 4:
-      return "border border-hairline-strong bg-accent text-accent-ink";
+      return "border border-hairline-strong bg-accent";
   }
 }
 
 export function CodingActivityHeatmap({
-  days,
+  days: rawDays,
+  compactActivity,
   providers,
   anchorDate = HISTORICAL_SNAPSHOT_ANCHOR_DATE,
   initialFilter = "all",
@@ -73,10 +83,23 @@ export function CodingActivityHeatmap({
     onFilterChange?.(next);
   };
 
+  const days = useMemo(() => {
+    if (rawDays && rawDays.length > 0) {
+      return rawDays;
+    }
+    if (compactActivity) {
+      return expandCompactHeatmapActivity(compactActivity, providers);
+    }
+    return [];
+  }, [rawDays, compactActivity, providers]);
+
+  const effectiveAnchor = compactActivity?.anchorDate ?? anchorDate;
+
   const calendar = useMemo(
-    () => buildRollingCalendarModel(anchorDate, days.length || 365),
-    [anchorDate, days.length]
+    () => buildRollingCalendarModel(effectiveAnchor, days.length || 365),
+    [effectiveAnchor, days.length]
   );
+  const startWeekday = calendar.slots[0]?.weekdayIndex ?? 0;
 
   const dayByDate = useMemo(() => {
     const map = new Map<string, CrossPlatformActivityDay>();
@@ -92,37 +115,45 @@ export function CodingActivityHeatmap({
     return map;
   }, [calendar.slots]);
 
+  const cellPresentations = useMemo(() => {
+    const levels: ("unavailable" | 0 | 1 | 2 | 3 | 4)[] = [];
+    let activeCount = 0;
+    for (const slot of calendar.slots) {
+      const day = dayByDate.get(slot.date);
+      const level = day
+        ? getHeatmapCellPresentation(day, activeFilter).level
+        : "unavailable";
+      levels.push(level);
+      if (level !== "unavailable" && level > 0) {
+        activeCount += 1;
+      }
+    }
+    return { levels, activeCount };
+  }, [calendar.slots, dayByDate, activeFilter]);
+
   const defaultSelectedDate =
-    calendar.slots[calendar.slots.length - 1]?.date ?? anchorDate;
+    calendar.slots[calendar.slots.length - 1]?.date ?? effectiveAnchor;
   const [inspectedDate, setInspectedDate] = useState<string>(defaultSelectedDate);
+  const lastHoveredDateRef = useRef<string | null>(null);
 
-  const buttonRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const inspectedDay =
+    dayByDate.get(inspectedDate) ?? days[days.length - 1] ?? null;
+  const inspectedPresentation = useMemo(
+    () =>
+      inspectedDay
+        ? getHeatmapCellPresentation(inspectedDay, activeFilter)
+        : null,
+    [inspectedDay, activeFilter]
+  );
 
-  const inspectedDay = dayByDate.get(inspectedDate) ?? days[days.length - 1] ?? null;
   const hasAnyAvailableDay = useMemo(
     () => getFilterHasAnyAvailableDay(days, activeFilter),
     [days, activeFilter]
   );
 
-  const activeDaysInView = useMemo(() => {
-    return days.reduce((count, day) => {
-      const presentation = getHeatmapCellPresentation(day, activeFilter);
-      if (
-        presentation.level !== "unavailable" &&
-        presentation.level > 0
-      ) {
-        return count + 1;
-      }
-      return count;
-    }, 0);
-  }, [days, activeFilter]);
-
-  const handleCellKeyDown = (
-    event: KeyboardEvent<HTMLButtonElement>,
-    dateKey: string
-  ) => {
-    const currentIndex = dateToIndex.get(dateKey);
-    if (currentIndex === undefined) return;
+  const handleGridKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const currentIndex =
+      dateToIndex.get(inspectedDate) ?? calendar.slots.length - 1;
 
     let targetIndex: number | null = null;
     switch (event.key) {
@@ -152,7 +183,29 @@ export function CodingActivityHeatmap({
     if (!nextSlot) return;
     event.preventDefault();
     setInspectedDate(nextSlot.date);
-    buttonRefs.current.get(nextSlot.date)?.focus();
+  };
+
+  const handleGridClick = (event: MouseEvent<HTMLDivElement>) => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement)) return;
+    const dateKey = target.dataset.date;
+    if (dateKey && dateToIndex.has(dateKey)) {
+      setInspectedDate(dateKey);
+    }
+  };
+
+  const handleGridMouseMove = (event: MouseEvent<HTMLDivElement>) => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement)) return;
+    const dateKey = target.dataset.date;
+    if (
+      dateKey &&
+      lastHoveredDateRef.current !== dateKey &&
+      dateToIndex.has(dateKey)
+    ) {
+      lastHoveredDateRef.current = dateKey;
+      setInspectedDate(dateKey);
+    }
   };
 
   const legendItems =
@@ -172,6 +225,10 @@ export function CodingActivityHeatmap({
           { label: "Peak (8+)", level: 4 as const },
           { label: "Not synced", level: "unavailable" as const },
         ];
+
+  const gridAriaLabel = inspectedPresentation
+    ? `365-day coding activity calendar filtered by ${activeFilter}. Currently selected: ${inspectedPresentation.accessibleSummary}. Use arrow keys to change date.`
+    : `365-day coding activity calendar filtered by ${activeFilter} in ${calendar.timezone} timezone. Use arrow keys to change date.`;
 
   return (
     <div className="min-w-0 border border-hairline bg-surface p-5 sm:p-6">
@@ -224,16 +281,21 @@ export function CodingActivityHeatmap({
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-2 border border-hairline bg-subtle/40 px-4 py-2.5 text-xs text-ink-secondary">
             <span>
-              Active days in window ({activeFilter === "all" ? "all platforms" : PLATFORM_METRIC_CONFIG[activeFilter].displayName}):
+              Active days in window (
+              {activeFilter === "all"
+                ? "all platforms"
+                : CLIENT_PLATFORM_METRIC_CONFIG[activeFilter].displayName}
+              ):
             </span>
             <span className="tabular-telemetry font-semibold text-ink">
-              {activeDaysInView} / {calendar.totalDays} days
+              {cellPresentations.activeCount} / {calendar.totalDays} days
             </span>
           </div>
         )}
 
         {/* Horizontally scrollable calendar container with sticky weekday rail */}
         <div
+          role="region"
           className="relative w-full max-w-full overflow-x-auto pb-2"
           tabIndex={0}
           aria-label="Scrollable 365-day coding activity calendar region"
@@ -264,7 +326,7 @@ export function CodingActivityHeatmap({
               </div>
             </div>
 
-            {/* Weekday labels + 53-week x 7-day grid */}
+            {/* Weekday labels + delegated 53-week x 7-day lightweight CSS grid */}
             <div className="flex items-start">
               <div
                 aria-hidden="true"
@@ -281,61 +343,34 @@ export function CodingActivityHeatmap({
               </div>
 
               <div
-                role="grid"
-                aria-label={`365-day coding activity heatmap filtered by ${activeFilter} in ${calendar.timezone} timezone`}
-                className="grid flex-1 grid-flow-col grid-rows-7 gap-[3px]"
+                data-testid="coding-heatmap-grid"
+                role="application"
+                aria-roledescription="coding activity calendar"
+                tabIndex={0}
+                aria-label={gridAriaLabel}
+                onKeyDown={handleGridKeyDown}
+                onClick={handleGridClick}
+                onMouseMove={handleGridMouseMove}
+                className="grid flex-1 grid-flow-col grid-rows-7 gap-[3px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 style={{
                   gridTemplateColumns: `repeat(${calendar.weekCount}, minmax(11px, 11px))`,
                 }}
               >
-                {calendar.gridCells.map((slot, cellIdx) => {
-                  if (!slot) {
-                    return (
-                      <div
-                        key={`pad-${cellIdx}`}
-                        aria-hidden="true"
-                        className="h-[11px] w-[11px]"
-                      />
-                    );
-                  }
-
-                  const day = dayByDate.get(slot.date);
-                  const presentation = day
-                    ? getHeatmapCellPresentation(day, activeFilter)
-                    : null;
-                  const isFocusedOrSelected = slot.date === inspectedDate;
-                  const colorClasses = getCellColorClasses(
-                    presentation?.level ?? "unavailable"
-                  );
-
+                {calendar.slots.map((slot, idx) => {
+                  const level = cellPresentations.levels[idx] ?? "unavailable";
+                  const isSelected = slot.date === inspectedDate;
                   return (
-                    <button
+                    <div
                       key={slot.date}
-                      ref={(el) => {
-                        if (el) {
-                          buttonRefs.current.set(slot.date, el);
-                        } else {
-                          buttonRefs.current.delete(slot.date);
-                        }
-                      }}
-                      type="button"
-                      tabIndex={isFocusedOrSelected ? 0 : -1}
-                      aria-label={
-                        presentation?.accessibleSummary ??
-                        `${slot.humanLabel}: No activity record`
-                      }
-                      aria-pressed={isFocusedOrSelected}
                       data-date={slot.date}
-                      data-level={String(presentation?.level ?? "unavailable")}
-                      onMouseEnter={() => setInspectedDate(slot.date)}
-                      onFocus={() => setInspectedDate(slot.date)}
-                      onClick={() => setInspectedDate(slot.date)}
-                      onKeyDown={(e) => handleCellKeyDown(e, slot.date)}
-                      className={`relative h-[11px] w-[11px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent ${colorClasses} ${
-                        isFocusedOrSelected
-                          ? "ring-1 ring-ink ring-offset-1 ring-offset-surface"
-                          : ""
-                      }`}
+                      data-level={String(level)}
+                      data-active={isSelected ? "true" : undefined}
+                      className="hm-c"
+                      style={
+                        idx === 0 && startWeekday > 0
+                          ? { gridRowStart: startWeekday + 1 }
+                          : undefined
+                      }
                     />
                   );
                 })}
@@ -358,7 +393,7 @@ export function CodingActivityHeatmap({
                 >
                   <span
                     aria-hidden="true"
-                    className={`inline-block h-3 w-3 ${getCellColorClasses(item.level)}`}
+                    className={`inline-block h-3 w-3 ${getLegendSwatchClasses(item.level)}`}
                   />
                   <span className="tabular-telemetry text-[11px] text-ink-secondary">
                     {item.label}

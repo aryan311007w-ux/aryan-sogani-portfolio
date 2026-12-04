@@ -11,6 +11,7 @@ import {
   getPublicProjectBySlug,
   getPublicProjects,
 } from "@/lib/content/selectors";
+import { getSiteUrl } from "@/lib/site-url";
 
 export const dynamicParams = false;
 
@@ -46,6 +47,14 @@ export async function generateMetadata({
       title: `${project.title} | Aryan Sogani`,
       description: project.tagline,
       url: `/projects/${project.slug}`,
+      images: [
+        {
+          url: "/opengraph-image",
+          width: 1200,
+          height: 630,
+          alt: `${project.title} — Aryan Sogani`,
+        },
+      ],
     },
   };
 }
@@ -72,11 +81,30 @@ export default async function ProjectDetailPage({
     project.skillIds.includes(skill.id)
   );
 
+  const siteUrl = getSiteUrl();
+  const projectJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "SoftwareSourceCode",
+    name: project.title,
+    description: project.tagline,
+    url: `${siteUrl}/projects/${project.slug}`,
+    codeRepository: project.links.repositoryUrl,
+    programmingLanguage: project.techStackLabels,
+    author: {
+      "@type": "Person",
+      name: PORTFOLIO_DATASET.profile.fullName,
+    },
+  };
+
   return (
     <main
       id="main-content"
       className="mx-auto max-w-7xl px-5 py-12 sm:px-8 lg:px-12 lg:py-16"
     >
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(projectJsonLd) }}
+      />
       <nav aria-label="Breadcrumb" className="mb-8 flex flex-wrap items-center gap-4">
         <Link
           href="/projects"

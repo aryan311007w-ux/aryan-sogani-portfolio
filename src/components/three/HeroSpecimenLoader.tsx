@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   SpecimenFallback,
   type SpecimenFallbackReason,
@@ -12,24 +12,17 @@ const HeroSpecimenCanvas = dynamic(() => import("./HeroSpecimenCanvas"), {
   loading: () => <SpecimenFallback reason="hydrating" />,
 });
 
-function detectWebGLSupport(): boolean {
-  if (typeof window === "undefined" || typeof document === "undefined") {
+function hasGlobalWebGLInterface(): boolean {
+  if (typeof window === "undefined") {
     return false;
   }
-  try {
-    const canvas = document.createElement("canvas");
-    const gl =
-      canvas.getContext("webgl2", { failIfMajorPerformanceCaveat: false }) ||
-      canvas.getContext("webgl", { failIfMajorPerformanceCaveat: false }) ||
-      canvas.getContext("experimental-webgl");
-    return Boolean(gl);
-  } catch {
-    return false;
-  }
+  return (
+    "WebGL2RenderingContext" in window || "WebGLRenderingContext" in window
+  );
 }
 
 export function HeroSpecimenLoader() {
-  // Identical initial state during SSR and initial client pass -> zero hydration mismatch.
+  const containerRef = useRef<HTMLDivElement>(null);
   const [fallbackReason, setFallbackReason] =
     useState<SpecimenFallbackReason | null>("hydrating");
   const [userForcedSvg, setUserForcedSvg] = useState(false);
@@ -48,7 +41,62 @@ export function HeroSpecimenLoader() {
         ? window.matchMedia("(max-width: 767px)")
         : null;
 
+    let cancelled = false;
+    let idleHandle: number | null = null;
+    let timerHandle: ReturnType<typeof setTimeout> | null = null;
+    let observer: IntersectionObserver | null = null;
+    let loadHandler: (() => void) | null = null;
+
+    const cleanupPending = () => {
+      if (
+        idleHandle !== null &&
+        typeof window.cancelIdleCallback === "function"
+      ) {
+        window.cancelIdleCallback(idleHandle);
+        idleHandle = null;
+      }
+      if (timerHandle !== null) {
+        clearTimeout(timerHandle);
+        timerHandle = null;
+      }
+      if (observer) {
+        observer.disconnect();
+        observer = null;
+      }
+      if (loadHandler) {
+        window.removeEventListener("load", loadHandler);
+        loadHandler = null;
+      }
+    };
+
+    const scheduleIdleMount = () => {
+      const triggerMount = () => {
+        if (typeof window.requestIdleCallback === "function") {
+          idleHandle = window.requestIdleCallback(
+            () => {
+              if (!cancelled) setFallbackReason(null);
+            },
+            { timeout: 1200 }
+          );
+        } else {
+          timerHandle = setTimeout(() => {
+            if (!cancelled) setFallbackReason(null);
+          }, 250);
+        }
+      };
+
+      if (document.readyState === "complete") {
+        triggerMount();
+      } else {
+        loadHandler = () => {
+          triggerMount();
+        };
+        window.addEventListener("load", loadHandler, { once: true });
+      }
+    };
+
     const evaluateCapability = () => {
+      cleanupPending();
       if (mediaReducedMotion?.matches) {
         setFallbackReason("reduced-motion");
         return;
@@ -62,11 +110,28 @@ export function HeroSpecimenLoader() {
         setFallbackReason("mobile");
         return;
       }
-      if (!detectWebGLSupport()) {
+      if (!hasGlobalWebGLInterface()) {
         setFallbackReason("no-webgl");
         return;
       }
-      setFallbackReason(null);
+
+      // Defer WebGL initialization until hero is within viewport & browser reaches idle.
+      const el = containerRef.current;
+      if (el && typeof IntersectionObserver === "function") {
+        observer = new IntersectionObserver(
+          (entries) => {
+            if (entries.some((entry) => entry.isIntersecting)) {
+              observer?.disconnect();
+              observer = null;
+              scheduleIdleMount();
+            }
+          },
+          { threshold: 0.05 }
+        );
+        observer.observe(el);
+      } else {
+        scheduleIdleMount();
+      }
     };
 
     evaluateCapability();
@@ -75,6 +140,8 @@ export function HeroSpecimenLoader() {
     mediaMobile?.addEventListener?.("change", evaluateCapability);
 
     return () => {
+      cancelled = true;
+      cleanupPending();
       mediaReducedMotion?.removeEventListener?.("change", evaluateCapability);
       mediaMobile?.removeEventListener?.("change", evaluateCapability);
     };
@@ -82,28 +149,36 @@ export function HeroSpecimenLoader() {
 
   if (userForcedSvg) {
     return (
-      <SpecimenFallback
-        reason="user-toggled"
-        onEnable3D={() => {
-          setUserForcedSvg(false);
-        }}
-      />
+      <div ref={containerRef}>
+        <SpecimenFallback
+          reason="user-toggled"
+          onEnable3D={() => {
+            setUserForcedSvg(false);
+          }}
+        />
+      </div>
     );
   }
 
   if (fallbackReason !== null) {
-    return <SpecimenFallback reason={fallbackReason} />;
+    return (
+      <div ref={containerRef}>
+        <SpecimenFallback reason={fallbackReason} />
+      </div>
+    );
   }
 
   return (
-    <HeroSpecimenCanvas
-      onFallbackRequested={(reason) => {
-        if (reason === "user-toggled") {
-          setUserForcedSvg(true);
-        } else {
-          setFallbackReason(reason);
-        }
-      }}
-    />
+    <div ref={containerRef}>
+      <HeroSpecimenCanvas
+        onFallbackRequested={(reason) => {
+          if (reason === "user-toggled") {
+            setUserForcedSvg(true);
+          } else {
+            setFallbackReason(reason);
+          }
+        }}
+      />
+    </div>
   );
 }

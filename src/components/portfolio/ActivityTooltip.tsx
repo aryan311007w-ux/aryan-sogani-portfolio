@@ -5,7 +5,7 @@ import {
   type CrossPlatformActivityDay,
   type HeatmapFilterMode,
   type PlatformDailyCellState,
-} from "@/lib/activity";
+} from "@/lib/activity/presentation";
 
 interface ActivityTooltipProps {
   day: CrossPlatformActivityDay | null;

@@ -12,16 +12,57 @@ const TICK_COUNT = 24;
 export function OrbitalGeometry({ darkTheme }: OrbitalGeometryProps) {
   const tickMeshRef = useRef<THREE.InstancedMesh>(null);
 
-  const outerHairline = useMemo(() => {
-    const geo = new THREE.RingGeometry(1.56, 1.575, 96);
-    return geo;
-  }, []);
+  const outerHairline = useMemo(
+    () => new THREE.RingGeometry(1.56, 1.575, 72),
+    []
+  );
+
+  // Share compiled material programs across rings and geometric satellites to minimize shader compilations.
+  const materials = useMemo(() => {
+    const boneColor = darkTheme ? "#d4d0c5" : "#efece4";
+    const inkColor = darkTheme ? "#a8a499" : "#272725";
+    const accentColor = darkTheme ? "#ff6e42" : "#b5340d";
+
+    return {
+      bone: new THREE.MeshStandardMaterial({
+        color: boneColor,
+        roughness: 0.4,
+        metalness: 0.3,
+      }),
+      ink: new THREE.MeshStandardMaterial({
+        color: inkColor,
+        roughness: 0.32,
+        metalness: 0.62,
+      }),
+      accent: new THREE.MeshStandardMaterial({
+        color: accentColor,
+        roughness: 0.32,
+        metalness: 0.45,
+        flatShading: true,
+      }),
+      hairline: new THREE.MeshBasicMaterial({
+        color: inkColor,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.45,
+      }),
+    };
+  }, [darkTheme]);
 
   useEffect(() => {
     return () => {
       outerHairline.dispose();
     };
   }, [outerHairline]);
+
+  useEffect(() => {
+    return () => {
+      materials.bone.dispose();
+      materials.ink.dispose();
+      materials.accent.dispose();
+      materials.hairline.dispose();
+    };
+  }, [materials]);
 
   useEffect(() => {
     const mesh = tickMeshRef.current;
@@ -44,90 +85,49 @@ export function OrbitalGeometry({ darkTheme }: OrbitalGeometryProps) {
     mesh.instanceMatrix.needsUpdate = true;
   }, []);
 
-  const boneColor = darkTheme ? "#d4d0c5" : "#efece4";
-  const inkColor = darkTheme ? "#a8a499" : "#272725";
-  const primaryAccent = darkTheme ? "#ff6e42" : "#c43b12";
-  const signalAccent = darkTheme ? "#ff6338" : "#d9481e";
-
   return (
     <group>
       {/* Primary Archival Bone Equatorial Gimbal Ring */}
-      <mesh rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[1.42, 0.024, 16, 96]} />
-        <meshStandardMaterial
-          color={boneColor}
-          roughness={0.42}
-          metalness={0.28}
-        />
+      <mesh rotation={[Math.PI / 2, 0, 0]} material={materials.bone}>
+        <torusGeometry args={[1.42, 0.024, 12, 72]} />
       </mesh>
 
       {/* Vernier Measurement Calibration Ring & 24 Instanced Ticks */}
-      <mesh geometry={outerHairline} rotation={[Math.PI / 2, 0, 0]}>
-        <meshBasicMaterial
-          color={inkColor}
-          side={THREE.DoubleSide}
-          transparent
-          opacity={0.45}
-        />
-      </mesh>
+      <mesh
+        geometry={outerHairline}
+        material={materials.hairline}
+        rotation={[Math.PI / 2, 0, 0]}
+      />
       <instancedMesh
         ref={tickMeshRef}
         args={[undefined, undefined, TICK_COUNT]}
+        material={materials.ink}
       >
         <boxGeometry args={[0.045, 0.008, 0.012]} />
-        <meshStandardMaterial
-          color={inkColor}
-          roughness={0.5}
-          metalness={0.5}
-        />
       </instancedMesh>
 
       {/* Secondary Inclined Graphite Ring */}
-      <mesh rotation={[Math.PI / 3.1, Math.PI / 5, 0]}>
-        <torusGeometry args={[1.16, 0.018, 16, 84]} />
-        <meshStandardMaterial
-          color={inkColor}
-          roughness={0.28}
-          metalness={0.7}
-        />
+      <mesh rotation={[Math.PI / 3.1, Math.PI / 5, 0]} material={materials.ink}>
+        <torusGeometry args={[1.16, 0.018, 12, 64]} />
       </mesh>
 
       {/* Inner Accent Vermilion Orbital Ring */}
-      <mesh rotation={[-Math.PI / 4, -Math.PI / 3, 0]}>
-        <torusGeometry args={[0.9, 0.015, 16, 72]} />
-        <meshStandardMaterial
-          color={primaryAccent}
-          roughness={0.34}
-          metalness={0.44}
-        />
+      <mesh
+        rotation={[-Math.PI / 4, -Math.PI / 3, 0]}
+        material={materials.accent}
+      >
+        <torusGeometry args={[0.9, 0.015, 12, 56]} />
       </mesh>
 
       {/* Three Calibrated Geometric Satellites */}
-      <mesh position={[1.42, 0, 0]}>
+      <mesh position={[1.42, 0, 0]} material={materials.accent}>
         <octahedronGeometry args={[0.065, 0]} />
-        <meshStandardMaterial
-          color={signalAccent}
-          roughness={0.32}
-          metalness={0.48}
-          flatShading
-        />
       </mesh>
-      <mesh position={[-0.95, 0.68, 0]}>
+      <mesh position={[-0.95, 0.68, 0]} material={materials.ink}>
         <boxGeometry args={[0.075, 0.075, 0.075]} />
-        <meshStandardMaterial
-          color={inkColor}
-          roughness={0.35}
-          metalness={0.62}
-        />
       </mesh>
-      <mesh position={[0.18, -0.78, 0.72]}>
+      <mesh position={[0.18, -0.78, 0.72]} material={materials.bone}>
         <octahedronGeometry args={[0.055, 0]} />
-        <meshStandardMaterial
-          color={boneColor}
-          roughness={0.4}
-          metalness={0.35}
-          flatShading
-        />
       </mesh>
     </group>
   );

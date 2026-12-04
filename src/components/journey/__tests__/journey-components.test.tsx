@@ -57,11 +57,15 @@ describe("ProblemSolvingShowcase & CodingActivityHeatmap UI", () => {
     assert.equal(allTab.getAttribute("aria-selected"), "true");
     assert.equal(lcTab.getAttribute("aria-selected"), "false");
 
+    const heatmapGrid = container.querySelector(
+      '[data-testid="coding-heatmap-grid"]'
+    ) as HTMLElement | null;
     const activeCell = container.querySelector(
-      'button[data-date="2026-11-30"]'
-    ) as HTMLButtonElement | null;
+      '[data-date="2026-11-30"]'
+    ) as HTMLElement | null;
+    assert.ok(heatmapGrid);
     assert.ok(activeCell);
-    fireEvent.keyDown(activeCell, { key: "ArrowUp" });
+    fireEvent.keyDown(heatmapGrid, { key: "ArrowUp" });
     const tooltipStatus = screen.getByRole("status");
     assert.ok((tooltipStatus.textContent ?? "").includes("2026-11-29"));
 

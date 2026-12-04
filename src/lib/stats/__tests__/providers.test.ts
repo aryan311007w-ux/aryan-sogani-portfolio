@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { NextRequest } from "next/server";
+import { z } from "zod";
 import { GET as cronGet } from "@/app/api/cron/refresh-stats/route";
+import { resetCronRateLimitsForTests } from "@/lib/stats/cronRateLimit";
 import { safeFetchJson } from "@/lib/stats/http";
 import { normalizeCodeforcesResponses } from "@/lib/stats/normalizers/codeforces";
 import { normalizeGfgResponses } from "@/lib/stats/normalizers/geeksforgeeks";
@@ -14,7 +16,11 @@ import {
 import { fetchLiveGitHubStats } from "@/lib/stats/providers/github";
 import { fetchLiveLeetCodeStats } from "@/lib/stats/providers/leetcode";
 import { getLivePortfolioStatistics } from "@/lib/stats/service";
-import { InMemorySnapshotStore } from "@/lib/stats/snapshot/store";
+import {
+  createConfiguredSnapshotStore,
+  InMemorySnapshotStore,
+  UpstashRestSnapshotStore,
+} from "@/lib/stats/snapshot/store";
 
 function jsonResponse(body: unknown, status = 200, headers?: Record<string, string>) {
   return new Response(JSON.stringify(body), {
@@ -557,7 +563,8 @@ describe("Milestone 5 — Dynamic Service Aggregation (525 example, Stale Retent
     assert.equal(fallbackBundle.github.dataState, "unavailable");
   });
 
-  it("blocks disallowed outbound hosts and protects /api/cron/refresh-stats against missing/invalid CRON_SECRET", async () => {
+  it("blocks disallowed outbound hosts and protects /api/cron/refresh-stats against missing/invalid/burst CRON_SECRET requests", async () => {
+    resetCronRateLimitsForTests();
     await assert.rejects(
       () => safeFetchJson({ url: "https://evil.example.com/steal" }),
       /allowlist/i
@@ -578,5 +585,54 @@ describe("Milestone 5 — Dynamic Service Aggregation (525 example, Stale Retent
     });
     const badTokenRes = await cronGet(badTokenReq);
     assert.equal(badTokenRes.status, 401);
+    assert.equal(badTokenRes.headers.get("cache-control"), "no-store, max-age=0");
+  });
+
+  it("handles Upstash persistence mode, Redis outages, invalid stored records, and missing-env stateless fallback cleanly", async () => {
+    const SampleSchema = z.object({ total: z.number().int().nonnegative() });
+
+    // Mode A: Missing Upstash env vars falls back safely to InMemorySnapshotStore
+    const statelessStore = createConfiguredSnapshotStore({
+      upstashUrl: "",
+      upstashToken: "",
+    });
+    assert.equal(statelessStore.backend, "in-memory");
+
+    // Mode B: Upstash REST persistence reads, rejects corrupted schemas, and survives Redis outages
+    let redisAvailable = true;
+    const remoteKv = new Map<string, string>();
+    const upstashStore = new UpstashRestSnapshotStore({
+      url: "https://mock-upstash.upstash.io",
+      token: "mock-upstash-token",
+      fetchImpl: async (input, init) => {
+        if (!redisAvailable) {
+          throw new Error("Simulated Upstash outage");
+        }
+        const url = String(input);
+        const keyPart = decodeURIComponent(
+          url.split("/").pop()?.split("?")[0] ?? ""
+        );
+        if (init?.method === "POST") {
+          remoteKv.set(keyPart, String(init.body ?? ""));
+          return jsonResponse({ result: "OK" });
+        }
+        return jsonResponse({ result: remoteKv.get(keyPart) ?? null });
+      },
+    });
+
+    assert.equal(upstashStore.backend, "upstash-redis");
+    await upstashStore.set("test:key", { total: 450 }, 3600);
+    const loaded = await upstashStore.get("test:key", SampleSchema);
+    assert.deepEqual(loaded, { total: 450 });
+
+    // Invalid stored record rejected by Zod instead of crashing or coercing bad values
+    remoteKv.set("corrupt:key", JSON.stringify({ total: -99 }));
+    const rejected = await upstashStore.get("corrupt:key", SampleSchema);
+    assert.equal(rejected, null);
+
+    // Outage retains warm in-memory snapshot seamlessly without throwing
+    redisAvailable = false;
+    const duringOutage = await upstashStore.get("test:key", SampleSchema);
+    assert.deepEqual(duringOutage, { total: 450 });
   });
 });

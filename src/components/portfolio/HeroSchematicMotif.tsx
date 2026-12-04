@@ -1,6 +1,5 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
 
 interface HeroSchematicMotifProps {
@@ -10,11 +9,15 @@ interface HeroSchematicMotifProps {
 export function HeroSchematicMotif({
   statusLabel = "ARCHITECTURAL SVG SCHEMATIC",
 }: HeroSchematicMotifProps = {}) {
-  const prefersReducedMotion = useReducedMotion();
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (prefersReducedMotion) return;
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
     const rect = e.currentTarget.getBoundingClientRect();
     const nx = (e.clientX - rect.left) / rect.width - 0.5;
     const ny = (e.clientY - rect.top) / rect.height - 0.5;
@@ -70,10 +73,9 @@ export function HeroSchematicMotif({
         </span>
       </div>
 
-      <motion.div
-        animate={prefersReducedMotion ? undefined : { x: tilt.x, y: tilt.y }}
-        transition={{ type: "tween", duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-        className="relative my-auto flex items-center justify-center py-2"
+      <div
+        style={{ transform: `translate3d(${tilt.x}px, ${tilt.y}px, 0)` }}
+        className="relative my-auto flex items-center justify-center py-2 transition-transform duration-200 ease-out motion-reduce:transform-none"
       >
         <svg
           viewBox="0 0 420 260"
@@ -235,10 +237,17 @@ export function HeroSchematicMotif({
           </text>
 
           {/* Focal Center Marker */}
-          <circle cx="210" cy="130" r="8" fill="var(--bg-surface)" stroke="var(--border-strong)" strokeWidth="1.5" />
+          <circle
+            cx="210"
+            cy="130"
+            r="8"
+            fill="var(--bg-surface)"
+            stroke="var(--border-strong)"
+            strokeWidth="1.5"
+          />
           <circle cx="210" cy="130" r="3.5" fill="var(--accent-signal)" />
         </svg>
-      </motion.div>
+      </div>
 
       <div className="flex items-center justify-between border-t border-hairline pt-3 tabular-telemetry text-[11px] text-ink-muted">
         <span>ECE // IIIT PUNE</span>

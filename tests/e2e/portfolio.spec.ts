@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 const SCREENSHOT_DIR = path.resolve(
@@ -134,7 +135,9 @@ test.describe("Developer HQ Milestone 3 — Browser & Responsive Audit", () => {
     });
     await expect(journeySvg).toBeVisible();
 
-    const toggleWarsNode = page.locator('[data-node-id="comp-toggle-wars"]');
+    const toggleWarsNode = page
+      .locator('[data-node-id="comp-toggle-wars"]')
+      .getByRole("button");
     await toggleWarsNode.focus();
     await page.keyboard.press("Enter");
     const inspector = page.getByRole("complementary", {
@@ -379,5 +382,56 @@ test.describe("Developer HQ Milestone 3 — Browser & Responsive Audit", () => {
       fullPage: false,
     });
     await context.close();
+  });
+
+  test("WCAG 2.2 AA accessibility, security headers, icons, and SEO metadata pass across all public routes", async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(60000);
+    const publicRoutes = [
+      "/",
+      "/projects",
+      "/projects/societal-innovation-collaboration-portal",
+      "/journey",
+      "/resume",
+    ];
+
+    for (const route of publicRoutes) {
+      await page.goto(route, { waitUntil: "load" });
+      await waitForPageReady(page);
+      await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+        "content",
+        /opengraph-image/
+      );
+      const results = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+        .analyze();
+      expect(
+        results.violations,
+        `WCAG 2.2 AA violations on ${route}: ${JSON.stringify(results.violations.map((v) => v.id))}`
+      ).toEqual([]);
+    }
+
+    const homeRes = await request.get("/");
+    expect(homeRes.status()).toBe(200);
+    expect(homeRes.headers()["x-content-type-options"]).toBe("nosniff");
+    expect(homeRes.headers()["x-frame-options"]).toBe("SAMEORIGIN");
+    expect(homeRes.headers()["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+    expect(homeRes.headers()["cross-origin-opener-policy"]).toBe("same-origin");
+    expect(homeRes.headers()["content-security-policy"]).toContain("default-src 'self'");
+
+    const iconRes = await request.get("/favicon.ico");
+    expect(iconRes.status()).toBe(200);
+
+    const sitemapRes = await request.get("/sitemap.xml");
+    expect(sitemapRes.status()).toBe(200);
+    const sitemapXml = await sitemapRes.text();
+    expect(sitemapXml).toContain("/projects/societal-innovation-collaboration-portal");
+    expect(sitemapXml).not.toContain("the-unwritten-atlas");
+
+    const robotsRes = await request.get("/robots.txt");
+    expect(robotsRes.status()).toBe(200);
+    expect(await robotsRes.text()).toContain("sitemap.xml");
   });
 });

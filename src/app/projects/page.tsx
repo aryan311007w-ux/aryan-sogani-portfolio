@@ -18,6 +18,14 @@ export const metadata: Metadata = {
     description:
       "Verified engineering projects, team contributions, and technical monographs by Aryan Sogani.",
     url: "/projects",
+    images: [
+      {
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: "ARYAN SOGANI // PORTFOLIO — Selected Work",
+      },
+    ],
   },
 };
 

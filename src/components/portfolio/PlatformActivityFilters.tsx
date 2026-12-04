@@ -4,7 +4,7 @@ import type { KeyboardEvent } from "react";
 import {
   HEATMAP_FILTER_OPTIONS,
   type HeatmapFilterMode,
-} from "@/lib/activity";
+} from "@/lib/activity/presentation";
 
 interface PlatformActivityFiltersProps {
   activeFilter: HeatmapFilterMode;

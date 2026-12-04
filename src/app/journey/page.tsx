@@ -18,6 +18,14 @@ export const metadata: Metadata = {
     description:
       "Interactive schematic and accessible relationship explorer connecting verified builds, skills, education, and competitions.",
     url: "/journey",
+    images: [
+      {
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: "ARYAN SOGANI // PORTFOLIO — Engineering Journey Map",
+      },
+    ],
   },
 };
 

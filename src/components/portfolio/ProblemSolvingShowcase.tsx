@@ -6,6 +6,7 @@ import {
   buildProductionProblemSolvingData,
   formatKolkataDateTimeLabel,
   PLATFORM_METRIC_CONFIG,
+  serializeCompactHeatmapActivity,
   type AggregateDataState,
   type ProblemSolvingShowcaseData,
 } from "@/lib/activity";
@@ -81,6 +82,10 @@ export function ProblemSolvingShowcase({
     initialData ?? buildProductionProblemSolvingData(baselines, socials);
 
   const { summary, providers, days } = showcaseData;
+  const compactActivity = serializeCompactHeatmapActivity(
+    days,
+    showcaseData.anchorDate
+  );
   const badge = getAggregateBadge(summary);
   const githubProfile = socials.find((s) => s.platform === "github");
   const linkedinProfile = socials.find((s) => s.platform === "linkedin");
@@ -241,7 +246,7 @@ export function ProblemSolvingShowcase({
 
         {/* 365-Day Activity Heatmap Centrepiece */}
         <CodingActivityHeatmap
-          days={days}
+          compactActivity={compactActivity}
           providers={providers}
           anchorDate={showcaseData.anchorDate}
         />

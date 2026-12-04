@@ -21,6 +21,14 @@ export const metadata: Metadata = {
     description:
       "Official résumé PDF download and structured academic/engineering summary of Aryan Sogani.",
     url: "/resume",
+    images: [
+      {
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: "ARYAN SOGANI // PORTFOLIO — Résumé",
+      },
+    ],
   },
 };
 

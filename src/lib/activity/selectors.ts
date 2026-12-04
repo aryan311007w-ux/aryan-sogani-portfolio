@@ -6,60 +6,42 @@ import {
 } from "./aggregation";
 import {
   ACTIVITY_TIMEZONE,
-  formatShortHumanDate,
   HISTORICAL_SNAPSHOT_ANCHOR_DATE,
 } from "./dates";
+import {
+  expandCompactHeatmapActivity,
+  getFilterHasAnyAvailableDay,
+  getHeatmapCellPresentation,
+  HEATMAP_FILTER_OPTIONS,
+  serializeCompactHeatmapActivity,
+  type CompactDayEntry,
+  type CompactHeatmapActivityPayload,
+  type HeatmapCellPresentation,
+  type HeatmapFilterMode,
+} from "./presentation";
 import {
   PLATFORM_METRIC_CONFIG,
   ProblemSolvingShowcaseDataSchema,
   type ActivitySourceStatus,
   type CodingPlatformId,
-  type CrossPlatformActivityDay,
   type NormalizedPlatformStatsRecord,
   type PlatformActivityDay,
-  type PlatformDailyCellState,
   type PlatformStatsFreshnessState,
   type ProblemSolvingShowcaseData,
   type ProviderSyncState,
 } from "./schemas";
 
-export type HeatmapFilterMode = "all" | CodingPlatformId;
-
-export const HEATMAP_FILTER_OPTIONS: readonly {
-  id: HeatmapFilterMode;
-  label: string;
-  shortLabel: string;
-  metricDescription: string;
-}[] = [
-  {
-    id: "all",
-    label: "All Platforms",
-    shortLabel: "All (0–3)",
-    metricDescription:
-      "Number of distinct platforms with recorded daily activity (0 to 3 platforms/day).",
-  },
-  {
-    id: "leetcode",
-    label: "LeetCode",
-    shortLabel: "LeetCode",
-    metricDescription:
-      "LeetCode daily submissions from public userCalendar.submissionCalendar (submission events, not guaranteed unique solves).",
-  },
-  {
-    id: "codeforces",
-    label: "Codeforces",
-    shortLabel: "Codeforces",
-    metricDescription:
-      "Codeforces daily submissions counted by creationTimeSeconds in user.status (not unique solved problems).",
-  },
-  {
-    id: "geeksforgeeks",
-    label: "GeeksforGeeks",
-    shortLabel: "GFG",
-    metricDescription:
-      "GeeksforGeeks solved-problem timestamps via isolated best-effort adapter (no official public stats API).",
-  },
-];
+export {
+  expandCompactHeatmapActivity,
+  getFilterHasAnyAvailableDay,
+  getHeatmapCellPresentation,
+  HEATMAP_FILTER_OPTIONS,
+  serializeCompactHeatmapActivity,
+  type CompactDayEntry,
+  type CompactHeatmapActivityPayload,
+  type HeatmapCellPresentation,
+  type HeatmapFilterMode,
+};
 
 function mapStatsStateToSourceStatus(
   state: PlatformStatsFreshnessState
@@ -164,116 +146,4 @@ export function buildProductionProblemSolvingData(
     },
     endDateKey: summary.snapshotDate ?? HISTORICAL_SNAPSHOT_ANCHOR_DATE,
   });
-}
-
-export interface HeatmapCellPresentation {
-  date: string;
-  humanDate: string;
-  level: "unavailable" | 0 | 1 | 2 | 3 | 4;
-  patternSymbol: string;
-  headlineValue: string;
-  accessibleSummary: string;
-}
-
-function formatSinglePlatformValueText(cell: PlatformDailyCellState): string {
-  if (!cell.available || cell.value === null) {
-    return cell.source === "unavailable"
-      ? "Unavailable (provider error)"
-      : "Awaiting Milestone 5 live sync";
-  }
-  return String(cell.value);
-}
-
-function mapSingleMetricToLevel(
-  cell: PlatformDailyCellState
-): "unavailable" | 0 | 1 | 2 | 3 | 4 {
-  if (!cell.available || cell.value === null) {
-    return "unavailable";
-  }
-  if (cell.value === 0) return 0;
-  if (cell.value <= 2) return 1;
-  if (cell.value <= 4) return 2;
-  if (cell.value <= 7) return 3;
-  return 4;
-}
-
-export function getHeatmapCellPresentation(
-  day: CrossPlatformActivityDay,
-  filterMode: HeatmapFilterMode
-): HeatmapCellPresentation {
-  const humanDate = formatShortHumanDate(day.date);
-
-  if (filterMode === "all") {
-    const anyAvailable =
-      day.leetcode.available ||
-      day.codeforces.available ||
-      day.geeksforgeeks.available;
-
-    if (!anyAvailable) {
-      return {
-        date: day.date,
-        humanDate,
-        level: "unavailable",
-        patternSymbol: "·",
-        headlineValue: "Awaiting Milestone 5 live sync",
-        accessibleSummary: `${humanDate} (Asia/Kolkata): Daily activity not yet synchronized in Milestone 4. Live provider feeds connect in Milestone 5.`,
-      };
-    }
-
-    const level = Math.min(3, Math.max(0, day.activePlatformCount)) as
-      | 0
-      | 1
-      | 2
-      | 3;
-    const lcText = formatSinglePlatformValueText(day.leetcode);
-    const cfText = formatSinglePlatformValueText(day.codeforces);
-    const gfgText = formatSinglePlatformValueText(day.geeksforgeeks);
-
-    return {
-      date: day.date,
-      humanDate,
-      level,
-      patternSymbol: String(day.activePlatformCount),
-      headlineValue: `${day.activePlatformCount} of 3 active platforms`,
-      accessibleSummary: `${humanDate} (Asia/Kolkata): ${day.activePlatformCount} of 3 platforms active. ${day.leetcode.metricLabel}: ${lcText}; ${day.codeforces.metricLabel}: ${cfText}; ${day.geeksforgeeks.metricLabel}: ${gfgText}.`,
-    };
-  }
-
-  const cell = day[filterMode];
-  const level = mapSingleMetricToLevel(cell);
-
-  if (level === "unavailable") {
-    return {
-      date: day.date,
-      humanDate,
-      level: "unavailable",
-      patternSymbol: "·",
-      headlineValue: formatSinglePlatformValueText(cell),
-      accessibleSummary: `${humanDate} (Asia/Kolkata): ${cell.metricLabel} — ${formatSinglePlatformValueText(cell)}.`,
-    };
-  }
-
-  return {
-    date: day.date,
-    humanDate,
-    level,
-    patternSymbol: cell.value === 0 ? "0" : String(cell.value),
-    headlineValue: `${cell.metricLabel}: ${cell.value}`,
-    accessibleSummary: `${humanDate} (Asia/Kolkata): ${cell.metricLabel}: ${cell.value}.`,
-  };
-}
-
-export function getFilterHasAnyAvailableDay(
-  days: readonly CrossPlatformActivityDay[],
-  filterMode: HeatmapFilterMode
-): boolean {
-  if (filterMode === "all") {
-    return days.some(
-      (d) =>
-        d.leetcode.available ||
-        d.codeforces.available ||
-        d.geeksforgeeks.available
-    );
-  }
-  return days.some((d) => d[filterMode].available);
 }

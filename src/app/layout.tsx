@@ -10,6 +10,7 @@ import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { MastheadNav } from "@/components/layout/MastheadNav";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { PORTFOLIO_DATASET } from "@/content/portfolio";
+import { getSiteUrl, isPreviewDeployment } from "@/lib/site-url";
 import "./globals.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -34,8 +35,8 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
-const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL?.trim() || "http://localhost:3000";
+const siteUrl = getSiteUrl();
+const isPreview = isPreviewDeployment();
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -48,6 +49,16 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/",
   },
+  robots: isPreview
+    ? {
+        index: false,
+        follow: false,
+        nocache: true,
+      }
+    : {
+        index: true,
+        follow: true,
+      },
   openGraph: {
     type: "website",
     locale: "en_IN",
@@ -56,6 +67,12 @@ export const metadata: Metadata = {
     description:
       "Full-stack applications, engineering case studies, hackathon history, and verified technical profiles of Aryan Sogani (IIIT Pune).",
     siteName: "Aryan Sogani — Portfolio",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${PORTFOLIO_DATASET.profile.fullName} — Portfolio | ${PORTFOLIO_DATASET.profile.headline}`,
+    description:
+      "Full-stack engineering case studies, live DSA telemetry, and Engineering Journey Map by Aryan Sogani (IIIT Pune).",
   },
 };
 

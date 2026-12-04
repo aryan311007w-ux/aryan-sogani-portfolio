@@ -149,19 +149,14 @@ export function MastheadNav({ fullName }: MastheadNavProps) {
             type="button"
             onClick={togglePolarity}
             aria-pressed={polarity === "dark"}
-            aria-label={`Switch theme polarity (currently ${polarity === "light" ? "Archival Light" : "Obsidian Dark"})`}
+            aria-label={`${polarity === "light" ? "Light" : "Dark"} — Switch theme polarity`}
             className="inline-flex min-h-[44px] items-center border border-hairline bg-surface px-3 py-1.5 tabular-telemetry text-xs font-medium text-ink transition-colors hover:border-hairline-strong hover:bg-subtle"
           >
             <span
               aria-hidden="true"
               className="mr-2 inline-block h-2 w-2 rounded-full border border-hairline-strong bg-accent-signal"
             />
-            <span className="hidden sm:inline">
-              {polarity === "light" ? "Light" : "Dark"}
-            </span>
-            <span className="sm:hidden">
-              {polarity === "light" ? "LGT" : "DRK"}
-            </span>
+            <span>{polarity === "light" ? "Light" : "Dark"}</span>
           </button>
 
           <button
